@@ -6,6 +6,7 @@
 import type { Game } from '@core/Game';
 import { AGENT_DEFS } from '@modules/agents';
 import { AgentsModule } from '@modules/agents';
+import type { PlannerAutomationStatus } from '@modules/agents/AgentsModule';
 import { ResourcesModule } from '@modules/resources';
 import { RESOURCE_DEFS } from '@modules/resources';
 import { renderEpochWheel } from '@ui/epochWheel';
@@ -27,6 +28,7 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     container.appendChild(list);
     host.appendChild(container);
   }
+  renderPlannerRule(container, ag, game);
   const list = container.querySelector('.agent-list')!;
   list.innerHTML = '';
 
@@ -98,6 +100,63 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     }
     list.appendChild(card);
   }
+}
+
+const PLANNER_STATUS: Record<PlannerAutomationStatus, string> = {
+  locked: 'Train a Planner to unlock this order.',
+  off: 'Off. Manual training is unchanged.',
+  training: 'Reasoner training in progress. No second order will start.',
+  waiting: 'Waiting for enough Data and Compute above the reserve.',
+  ready: 'Ready to start the next Reasoner.',
+};
+
+function renderPlannerRule(container: HTMLElement, ag: AgentsModule, game: Game): void {
+  let rule = container.querySelector<HTMLElement>('.planner-rule');
+  if (!rule) {
+    // The agent cards are rebuilt on every game tick. Keep these controls
+    // outside that list so input focus and in-progress edits survive ticks.
+    rule = document.createElement('section');
+    rule.className = 'agent-card planner-rule';
+    rule.setAttribute('aria-label', 'Planner order');
+    rule.innerHTML = `
+      <div class="title">Planner order</div>
+      <p class="meta">Automatically train one Reasoner at a time when you can afford it.
+        The Planner leaves your Compute reserve unspent. Realignment turns this order off.</p>
+      <div class="planner-rule-controls">
+        <label><input type="checkbox" class="planner-rule-enabled"> Auto-train Reasoners</label>
+        <label>Compute reserve
+          <input type="number" class="planner-rule-reserve" min="0" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <p class="meta planner-rule-status" role="status"></p>
+    `;
+    const enabled = rule.querySelector<HTMLInputElement>('.planner-rule-enabled')!;
+    const reserve = rule.querySelector<HTMLInputElement>('.planner-rule-reserve')!;
+    enabled.addEventListener('change', () => {
+      ag.setPlannerAutomationEnabled(enabled.checked);
+      game.saveNow();
+    });
+    reserve.addEventListener('change', () => {
+      if (ag.setPlannerComputeReserve(reserve.valueAsNumber)) game.saveNow();
+      reserve.value = String(ag.plannerAutomation().computeReserve);
+    });
+    reserve.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') reserve.blur();
+    });
+    container.insertBefore(rule, container.querySelector('.agent-list'));
+  }
+
+  const settings = ag.plannerAutomation();
+  const status = ag.plannerAutomationStatus();
+  const enabled = rule.querySelector<HTMLInputElement>('.planner-rule-enabled')!;
+  const reserve = rule.querySelector<HTMLInputElement>('.planner-rule-reserve')!;
+  enabled.disabled = reserve.disabled = status === 'locked';
+  enabled.checked = settings.enabled;
+  const reserveValue = String(settings.computeReserve);
+  if (document.activeElement !== reserve && reserve.value !== reserveValue) reserve.value = reserveValue;
+  const statusEl = rule.querySelector('.planner-rule-status')!;
+  const message = PLANNER_STATUS[status];
+  if (statusEl.textContent !== message) statusEl.textContent = message;
 }
 
 function formatCost(cost: Partial<Record<string, number>>): string {
