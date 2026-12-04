@@ -5,7 +5,13 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ## [Unreleased]
 
+### Added
+
+- The first trained Planner unlocks an opt-in order to auto-train one Reasoner at a time while preserving a configurable Compute reserve.
+
 ### Fixed
+
+- A stale first animation frame after a layout change can no longer roll new training progress below zero.
 - Crossing the desktop/mobile breakpoint now moves the existing visualization canvas and resizes its renderer instead of registering a duplicate module and stopping the game.
 - Particle cloud state and gameplay progress survive repeated layout changes, including the Canvas2D and no-renderer fallbacks.
 - Added startup-to-layout-transition regression tests for both fallback paths.

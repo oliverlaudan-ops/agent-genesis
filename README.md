@@ -37,6 +37,15 @@ collapses to a viz-on-top + tabbed-panel-below design. Resources, Buildings,
 Agents, and Controls live behind a tab strip. Safe-area insets are respected
 on notched devices.
 
+## Planner order
+
+After training your first Planner, open **Agents** and enable **Auto-train Reasoners**.
+The order uses normal training costs and leaves your chosen Compute reserve (20 by
+default). It starts only one Reasoner at a time and waits if either resource is
+too low. Switching it off stops new orders without cancelling current training.
+It starts off for existing saves, persists on reload when enabled, and turns off
+on Realignment. Manual training is unchanged.
+
 ## Architecture
 
 Strict module boundaries — everything talks through a typed event bus:

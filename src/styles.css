@@ -269,6 +269,32 @@ body {
 }
 
 .building-card .title,
+.planner-rule {
+  margin-bottom: 12px;
+}
+
+.planner-rule-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.planner-rule-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.planner-rule-reserve {
+  width: 7ch;
+  max-width: 100%;
+  color: inherit;
+  background: var(--bg-elev);
+  border: 1px solid currentColor;
+  padding: 3px 4px;
+  border-radius: 4px;
+}
+
 .agent-card .title {
   font-weight: 600;
   font-size: 13px;

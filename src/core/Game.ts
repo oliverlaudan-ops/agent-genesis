@@ -49,8 +49,10 @@ export class Game {
     this.lastTick = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
-      const dtMs = now - this.lastTick;
-      this.lastTick = now;
+      // The first animation-frame timestamp after starting can be older
+      // than performance.now() above (for example after a layout change).
+      const dtMs = Math.max(0, now - this.lastTick);
+      this.lastTick = Math.max(now, this.lastTick);
       const dt = Math.min(dtMs / 1000, 0.1); // cap to 100ms so a tab switch doesn't explode the world
       this.tick(dt);
 

@@ -102,9 +102,24 @@ export const AGENT_DEFS: AgentDef[] = [
   },
 ];
 
+const REASONER_TRAINING_COST = AGENT_DEFS.find((def) => def.id === 'reasoner')!.trainingCost;
+const DEFAULT_COMPUTE_RESERVE = 20;
+
+interface PlannerAutomation {
+  enabled: boolean;
+  computeReserve: number;
+}
+
+export type PlannerAutomationStatus = 'locked' | 'off' | 'training' | 'waiting' | 'ready';
+
+function validComputeReserve(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 interface AgentState {
   population: Record<AgentArchetype, number>;
   trainingProgress: Record<AgentArchetype, number>; // 0..1
+  plannerAutomation: PlannerAutomation;
 }
 
 export class AgentsModule implements GameModule {
@@ -113,6 +128,7 @@ export class AgentsModule implements GameModule {
   private state: AgentState = {
     population: { reasoner: 0, coder: 0, vision: 0, planner: 0 },
     trainingProgress: { reasoner: 0, coder: 0, vision: 0, planner: 0 },
+    plannerAutomation: { enabled: false, computeReserve: DEFAULT_COMPUTE_RESERVE },
   };
 
   private resources!: ResourcesModule;
@@ -166,6 +182,12 @@ export class AgentsModule implements GameModule {
           this.bus.emit('agent:trained', { id: def.id, progress: p });
         }
       }
+    }
+
+    // A single repeatable order regardless of Planner population. Starting
+    // after the training loop avoids advancing a new job on the same tick.
+    if (this.plannerAutomationStatus() === 'ready') {
+      this.startTraining('reasoner');
     }
 
     // Publish our current boost multipliers to the resources module so
@@ -234,6 +256,7 @@ export class AgentsModule implements GameModule {
   resetRun(): void {
     this.state.population = { reasoner: 0, coder: 0, vision: 0, planner: 0 };
     this.state.trainingProgress = { reasoner: 0, coder: 0, vision: 0, planner: 0 };
+    this.state.plannerAutomation.enabled = false;
     this.bus.emit('agents:reset', { population: { ...this.state.population } });
   }
 
@@ -259,6 +282,33 @@ export class AgentsModule implements GameModule {
     return true;
   }
 
+  plannerAutomation(): Readonly<PlannerAutomation> {
+    return { ...this.state.plannerAutomation };
+  }
+
+  setPlannerAutomationEnabled(enabled: boolean): void {
+    this.state.plannerAutomation.enabled = enabled && this.population('planner') > 0;
+  }
+
+  setPlannerComputeReserve(value: number): boolean {
+    if (!validComputeReserve(value)) return false;
+    this.state.plannerAutomation.computeReserve = value;
+    return true;
+  }
+
+  plannerAutomationStatus(): PlannerAutomationStatus {
+    if (this.population('planner') === 0) return 'locked';
+    const { enabled, computeReserve } = this.state.plannerAutomation;
+    if (!enabled) return 'off';
+    if (this.isTraining('reasoner')) return 'training';
+    const computeCost = REASONER_TRAINING_COST.compute ?? 0;
+    if (this.resources.get('compute') - computeCost < computeReserve) return 'waiting';
+    for (const [id, cost] of Object.entries(REASONER_TRAINING_COST)) {
+      if (id !== 'compute' && this.resources.get(id) < (cost ?? 0)) return 'waiting';
+    }
+    return 'ready';
+  }
+
   /** Total agent count across all archetypes (for viz). */
   totalPopulation(): number {
     let n = 0;
@@ -270,6 +320,7 @@ export class AgentsModule implements GameModule {
     return {
       population: { ...this.state.population },
       trainingProgress: { ...this.state.trainingProgress },
+      plannerAutomation: this.plannerAutomation(),
     };
   }
 
@@ -278,5 +329,12 @@ export class AgentsModule implements GameModule {
     const d = data as Partial<AgentState>;
     if (d.population) this.state.population = { ...d.population };
     if (d.trainingProgress) this.state.trainingProgress = { ...d.trainingProgress };
+    // Older and invalid saves must never silently turn on spending.
+    const rule = d.plannerAutomation;
+    const reserve = rule?.computeReserve;
+    this.state.plannerAutomation = {
+      enabled: rule?.enabled === true && validComputeReserve(reserve) && this.population('planner') > 0,
+      computeReserve: validComputeReserve(reserve) ? reserve : DEFAULT_COMPUTE_RESERVE,
+    };
   }
 }
