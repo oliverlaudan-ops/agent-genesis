@@ -28,7 +28,7 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     container.appendChild(list);
     host.appendChild(container);
   }
-  renderPlannerRule(container, ag, game);
+  renderPlannerRule(container, ag, res, game);
   const list = container.querySelector('.agent-list')!;
   list.innerHTML = '';
 
@@ -107,10 +107,11 @@ const PLANNER_STATUS: Record<PlannerAutomationStatus, string> = {
   off: 'Off. Manual training is unchanged.',
   training: 'Reasoner training in progress. No second order will start.',
   waiting: 'Waiting for enough Data and Compute above the reserve.',
+  saving: 'Holding resources for Data Compression before starting another Reasoner.',
   ready: 'Ready to start the next Reasoner.',
 };
 
-function renderPlannerRule(container: HTMLElement, ag: AgentsModule, game: Game): void {
+function renderPlannerRule(container: HTMLElement, ag: AgentsModule, res: ResourcesModule, game: Game): void {
   let rule = container.querySelector<HTMLElement>('.planner-rule');
   if (!rule) {
     // The agent cards are rebuilt on every game tick. Keep these controls
@@ -128,6 +129,10 @@ function renderPlannerRule(container: HTMLElement, ag: AgentsModule, game: Game)
           <input type="number" class="planner-rule-reserve" min="0" step="1" inputmode="numeric">
         </label>
       </div>
+      <div class="planner-rule-controls">
+        <label><input type="checkbox" class="planner-rule-goal" aria-describedby="planner-goal-detail"> Save for Data Compression</label>
+      </div>
+      <p class="meta" id="planner-goal-detail"></p>
       <p class="meta planner-rule-status" role="status"></p>
     `;
     const enabled = rule.querySelector<HTMLInputElement>('.planner-rule-enabled')!;
@@ -139,6 +144,11 @@ function renderPlannerRule(container: HTMLElement, ag: AgentsModule, game: Game)
     reserve.addEventListener('change', () => {
       if (ag.setPlannerComputeReserve(reserve.valueAsNumber)) game.saveNow();
       reserve.value = String(ag.plannerAutomation().computeReserve);
+    });
+    const goalToggle = rule.querySelector<HTMLInputElement>('.planner-rule-goal')!;
+    goalToggle.addEventListener('change', () => {
+      if (ag.setPlannerResearchGoal(goalToggle.checked)) game.saveNow();
+      renderPlannerRule(container, ag, res, game);
     });
     reserve.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') reserve.blur();
@@ -154,6 +164,33 @@ function renderPlannerRule(container: HTMLElement, ag: AgentsModule, game: Game)
   enabled.checked = settings.enabled;
   const reserveValue = String(settings.computeReserve);
   if (document.activeElement !== reserve && reserve.value !== reserveValue) reserve.value = reserveValue;
+  const goal = ag.plannerResearchGoal();
+  const nextRank = ag.nextDataCompressionRank();
+  const goalToggle = rule.querySelector<HTMLInputElement>('.planner-rule-goal')!;
+  const goalActive = goal !== undefined && !goal.complete;
+  goalToggle.checked = goalActive;
+  goalToggle.disabled = status === 'locked' || (!goalActive && nextRank === undefined);
+  const detail = rule.querySelector<HTMLElement>('#planner-goal-detail')!;
+  let goalMessage = 'Pick a research goal to protect it from automatic training. You buy the research yourself.';
+  if (goalActive) {
+    const target = `Data Compression rank ${goal.rank}`;
+    const missing: Partial<Record<string, number>> = {};
+    for (const [id, cost] of Object.entries(goal.cost)) {
+      const remaining = Math.ceil((cost ?? 0) - res.get(id));
+      if (remaining > 0) missing[id] = remaining;
+    }
+    goalMessage = Object.keys(missing).length > 0
+      ? `${target}: still need ${formatCost(missing)}.`
+      : `${target}: ready to buy in Research.`;
+    if (status === 'off') goalMessage += ' Auto-train is off.';
+  } else if (goal?.complete) {
+    goalMessage = `Goal complete: Data Compression rank ${goal.rank}. ` +
+      (nextRank === undefined ? 'Data Compression is maxed.' : 'Select the goal again to save for the next rank.');
+  } else if (nextRank === undefined && status !== 'locked') {
+    goalMessage = 'No Data Compression rank available.';
+  }
+  if (detail.textContent !== goalMessage) detail.textContent = goalMessage;
+
   const statusEl = rule.querySelector('.planner-rule-status')!;
   const message = PLANNER_STATUS[status];
   if (statusEl.textContent !== message) statusEl.textContent = message;

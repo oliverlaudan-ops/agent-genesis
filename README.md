@@ -46,6 +46,14 @@ too low. Switching it off stops new orders without cancelling current training.
 It starts off for existing saves, persists on reload when enabled, and turns off
 on Realignment. Manual training is unchanged.
 
+Enable **Save for Data Compression** to hold the price of its next rank back
+from automatic training. The Planner can still train from surplus resources:
+for Compute it keeps the higher of the research price and your configured
+reserve. The order shows what's missing or when you can buy the rank in
+**Research**. It never buys research for you or restricts manual spending.
+Once you buy that rank, normal auto-training resumes, and you can assign the
+next rank yourself. The goal persists on reload and clears on Realignment.
+
 ## Architecture
 
 Strict module boundaries — everything talks through a typed event bus:
