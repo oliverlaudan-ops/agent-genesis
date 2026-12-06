@@ -7,6 +7,8 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ### Added
 
+- Show the running game version, commit, and GitHub Pages build number in the footer, with a link to the build run.
+
 - Give the Planner a Data Compression goal: it protects the next rank’s resources from automatic Reasoner training, explains the wait, and leaves the research purchase to the player.
 
 - The first trained Planner unlocks an opt-in order to auto-train one Reasoner at a time while preserving a configurable Compute reserve.

@@ -24,6 +24,32 @@ import { renderControls } from '@ui/controls';
 import { renderPrestigePanel } from '@ui/prestigePanel';
 import { renderStatsAchievementsPanel } from '@ui/statsAchievementsPanel';
 
+type GameBuild = {
+  version: string;
+  revision: string;
+  runId: string;
+  runNumber: string;
+  runAttempt: string;
+};
+
+declare const __GENESIS_BUILD__: GameBuild;
+
+const versionEl = document.getElementById('game-version');
+if (versionEl) {
+  const { version, revision, runId, runNumber, runAttempt } = __GENESIS_BUILD__;
+  const run = runNumber ? ` · #${runNumber}.${runAttempt || '1'}` : '';
+  const label = `v${version} · ${revision ? revision.slice(0, 7) + run : 'local build'}`;
+  if (revision && runId) {
+    const link = document.createElement('a');
+    link.href = `https://github.com/oliverlaudan-ops/agent-genesis/actions/runs/${runId}`;
+    link.textContent = label;
+    link.title = `Build from commit ${revision}`;
+    versionEl.appendChild(link);
+  } else {
+    versionEl.textContent = label;
+  }
+}
+
 // Service Worker registration. Only in production builds — Vite's HMR client
 // would otherwise intercept the fetch in dev. import.meta.env.PROD inlines to
 // a constant at build time and gets dead-code-eliminated in dev.
