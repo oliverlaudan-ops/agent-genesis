@@ -143,6 +143,14 @@ export class FallbackCanvasViz {
       ctx.arc(cloud.cx, cloud.cy, baseSize + pop * 0.6, 0, Math.PI * 2);
       ctx.fill();
 
+      // Keep the 2D view readable at the same low populations as WebGL.
+      if (cloud.targetCount > 0 || pulseAmt > 0 || want > 0) {
+        ctx.fillStyle = this.withAlpha(cloud.def.color, 0.95);
+        ctx.beginPath();
+        ctx.arc(cloud.cx, cloud.cy, 5 + pulseAmt * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // particles
       for (const p of cloud.particles) {
         const pos = this.positionFor(cloud.def, cloud.cx, cloud.cy, baseSize, pop, p, t);
@@ -182,7 +190,8 @@ export class FallbackCanvasViz {
       ctx.font = '11px -apple-system, system-ui, sans-serif';
       ctx.textAlign = 'center';
       const labelY = cloud.cy + baseSize + pop * 0.6 + 18;
-      const baseLabel = `${cloud.def.name} · ${(want / 6) | 0}`;
+      const countLabel = cloud.targetCount >= 600 ? '100+' : String(Math.round(cloud.targetCount / 6));
+      const baseLabel = `${cloud.def.name} · ${countLabel}`;
       ctx.fillText(
         pulseAmt > 0 ? `${baseLabel} · training ${(pulseAmt * 100).toFixed(0)}%` : baseLabel,
         cloud.cx,

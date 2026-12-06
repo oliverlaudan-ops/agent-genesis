@@ -13,6 +13,8 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ### Fixed
 
+- Give even single-agent swarms a clear colored center and higher-contrast particles on desktop and high-DPI displays.
+
 - Recover agent clouds from their actual roster, preserve them when resizing, and switch to a fresh Canvas2D surface if desktop WebGL initialization fails. The first active training job is now visible in WebGL.
 
 - Buy, Research and Train buttons retain their DOM nodes between ticks so normal clicks and keyboard focus are no longer lost during the simulation.

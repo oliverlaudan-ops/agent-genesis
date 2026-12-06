@@ -54,6 +54,7 @@ interface WebGLProgramInfo {
     uCenter: WebGLUniformLocation | null;
     uResolution: WebGLUniformLocation | null;
     uTime: WebGLUniformLocation | null;
+    uPixelRatio: WebGLUniformLocation | null;
     uBaseSize: WebGLUniformLocation | null;
     uPopulation: WebGLUniformLocation | null;
     uTrainingPulse: WebGLUniformLocation | null;
@@ -108,6 +109,7 @@ class WebGLRenderer {
         uCenter: gl.getUniformLocation(program, 'uCenter'),
         uResolution: gl.getUniformLocation(program, 'uResolution'),
         uTime: gl.getUniformLocation(program, 'uTime'),
+        uPixelRatio: gl.getUniformLocation(program, 'uPixelRatio'),
         uBaseSize: gl.getUniformLocation(program, 'uBaseSize'),
         uPopulation: gl.getUniformLocation(program, 'uPopulation'),
         uTrainingPulse: gl.getUniformLocation(program, 'uTrainingPulse'),
@@ -192,6 +194,7 @@ class WebGLRenderer {
 
     gl.useProgram(this.programInfo.program);
     gl.uniform1f(this.programInfo.uniformLocations.uTime, this.rafOffset);
+    gl.uniform1f(this.programInfo.uniformLocations.uPixelRatio, this.dpr);
     gl.uniform2f(this.programInfo.uniformLocations.uResolution, this.width, this.height);
 
     for (const cloud of this.clouds.values()) {
@@ -199,7 +202,7 @@ class WebGLRenderer {
       const want = Math.floor(cloud.currentCount);
       // Show the first training job before it has produced any agents.
       const visibleParticles = Math.max(want, cloud.training > 0 ? 12 : 0);
-      if (visibleParticles <= 0) continue;
+      if (cloud.targetCount <= 0 && cloud.training <= 0 && visibleParticles <= 0) continue;
 
       const pulseAmt = cloud.training;
       const pulse = 1 + 0.15 * pulseAmt * (0.5 + 0.5 * Math.sin(cloud.trainingPhase));
@@ -216,10 +219,11 @@ class WebGLRenderer {
     }
   }
 
-  private drawCloud(cloud: Cloud, count: number, baseSize: number, pop: number): void {
+  private drawCloud(cloud: Cloud, particles: number, baseSize: number, pop: number): void {
     const gl = this.gl;
     const motion = MOTION_INDEX[cloud.def.motion];
     const color = this.hexToRgb(cloud.def.color);
+    const count = particles + 2; // fixed halo and core, then orbiting particles
 
     const angles = new Float32Array(count);
     const radii = new Float32Array(count);
@@ -229,14 +233,23 @@ class WebGLRenderer {
     const motions = new Float32Array(count);
     const colors = new Float32Array(count * 3);
 
+    // On a large desktop canvas, one agent's six tiny specks are easy to
+    // miss. Give every active archetype a recognizable colored anchor.
+    sizes[0] = 62 + Math.min(pop, 15) + cloud.training * 12;
+    sizes[1] = 17 + cloud.training * 4;
+    alphas[0] = 0.38;
+    alphas[1] = 0.98;
+    motions[0] = motions[1] = 4; // stationary cluster center in the shader
     for (let i = 0; i < count; i++) {
-      const p = this.spawnParticle(cloud.def, cloud.training);
-      angles[i] = p.angle;
-      radii[i] = p.radius;
-      speeds[i] = p.speed;
-      sizes[i] = p.size;
-      alphas[i] = p.alpha;
-      motions[i] = motion;
+      if (i >= 2) {
+        const p = this.spawnParticle(cloud.def, cloud.training);
+        angles[i] = p.angle;
+        radii[i] = p.radius;
+        speeds[i] = p.speed;
+        sizes[i] = p.size;
+        alphas[i] = p.alpha;
+        motions[i] = motion;
+      }
       colors[i * 3] = color[0];
       colors[i * 3 + 1] = color[1];
       colors[i * 3 + 2] = color[2];
@@ -279,7 +292,7 @@ class WebGLRenderer {
       angle: Math.random() * Math.PI * 2,
       radius: Math.random(),
       speed: 0.4 + Math.random() * 0.6,
-      size: 1.2 + Math.random() * 1.6,
+      size: 3.2 + Math.random() * 2.4,
       alpha: 0.4 + Math.random() * 0.5,
     };
   }
