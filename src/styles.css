@@ -356,10 +356,23 @@ button.primary:hover:not(:disabled) {
   background: var(--bg-elev);
   border-top: 1px solid var(--border);
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   font-size: 11px;
   color: var(--fg-dim);
-  gap: 12px;
+  gap: 4px 12px;
+}
+
+#game-version {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#game-version a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* ----------------------------------------------------------------------------

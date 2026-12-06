@@ -1,7 +1,23 @@
 import { defineConfig } from 'vite';
+import { version } from './package.json';
 import { fileURLToPath, URL } from 'node:url';
 
+const digits = (value: string | undefined) => value && /^\d+$/.test(value) ? value : '';
+const revision = process.env.GITHUB_SHA ?? '';
+const build = {
+  version,
+  revision: /^[a-f0-9]{40}$/i.test(revision) ? revision : '',
+  runId: digits(process.env.GITHUB_RUN_ID),
+  runNumber: digits(process.env.GITHUB_RUN_NUMBER),
+  runAttempt: digits(process.env.GITHUB_RUN_ATTEMPT),
+};
+
 export default defineConfig({
+  define: {
+    // Stamp the game bundle, not just index.html. The footer will identify
+    // the code actually executing even if a browser serves an older build.
+    __GENESIS_BUILD__: JSON.stringify(build),
+  },
   // When deployed to a custom domain (genesis.future-pulse.de), use '/' as the base.
   // For the fallback URL (oliverlaudan-ops.github.io/agent-genesis/) we'd need
   // '/agent-genesis/' — but since we're going custom-domain from day 1, '/' is correct.
