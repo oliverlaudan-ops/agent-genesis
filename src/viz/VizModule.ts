@@ -10,7 +10,7 @@
  */
 import type { Game } from '@core/Game';
 import type { GameModule } from '@core/GameModule';
-import { type AgentArchetype, type AgentDef } from '@modules/agents';
+import { type AgentArchetype, type AgentDef, type AgentsModule } from '@modules/agents';
 import { SettingsModule } from '@modules/settings';
 import { WebGLViz } from './WebGLViz';
 import { NullViz } from './NullViz';
@@ -97,6 +97,17 @@ export class VizModule implements GameModule {
   /** Refit the existing renderer after its canvas moves to another layout. */
   resize(): void {
     this.renderer.resize();
+  }
+
+  /** Recover visual state from the real agent roster, including old saves
+   * whose particle counts were wiped by resizing or a renderer failure. */
+  syncWithAgents(agents: AgentsModule): void {
+    for (const [id, cloud] of this.renderer.getClouds()) {
+      cloud.targetCount = Math.min(600, agents.population(id) * 6);
+      cloud.currentCount = cloud.targetCount;
+      cloud.training = agents.trainingProgressFor(id);
+      cloud.trainingPhase = 0;
+    }
   }
 
   serialize(): unknown {

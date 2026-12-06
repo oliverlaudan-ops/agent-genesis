@@ -13,6 +13,8 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ### Fixed
 
+- Recover agent clouds from their actual roster, preserve them when resizing, and switch to a fresh Canvas2D surface if desktop WebGL initialization fails. The first active training job is now visible in WebGL.
+
 - Buy, Research and Train buttons retain their DOM nodes between ticks so normal clicks and keyboard focus are no longer lost during the simulation.
 
 - A stale first animation frame after a layout change can no longer roll new training progress below zero.

@@ -282,7 +282,8 @@ game.register(new StatsModule()); // Tracks lifetime stats for achievements
 game.register(new AchievementsModule()); // Provides permanent bonuses for milestones
 game.register(new EpochModule()); // Per-archetype circular progression and run-internal bonuses
 game.register(new SettingsModule()); // Player preferences (e.g. experimental WebGL)
-game.register(new AgentsModule());
+const agents = new AgentsModule();
+game.register(agents);
 game.register(new BuildingsModule());
 const viz = new VizModule(panelLayout.canvas);
 game.register(viz);
@@ -311,6 +312,8 @@ game.bus.on('tick', (dt) => {
 });
 
 await game.boot();
+viz.syncWithAgents(agents);
+game.bus.on('load', () => viz.syncWithAgents(agents));
 game.start();
 
 // Re-init layout on breakpoint cross. The Game instance is reused; only the
