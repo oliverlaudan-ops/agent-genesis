@@ -19,6 +19,7 @@ export const vertexShaderSource = /* glsl */ `
   uniform vec2 uCenter;
   uniform vec2 uResolution;
   uniform float uTime;
+  uniform float uPixelRatio;
   uniform float uBaseSize;
   uniform float uPopulation;
   uniform float uTrainingPulse;
@@ -37,7 +38,10 @@ export const vertexShaderSource = /* glsl */ `
     vec2 pos;
     int motion = int(aMotion);
 
-    if (motion == 0) {
+    if (motion == 4) {
+      // Fixed light at the heart of a cloud, separate from the swarm.
+      pos = uCenter;
+    } else if (motion == 0) {
       // orbit
       pos.x = uCenter.x + cos(aAngle + phase) * r;
       pos.y = uCenter.y + sin(aAngle + phase) * r;
@@ -71,7 +75,7 @@ export const vertexShaderSource = /* glsl */ `
       -((pos.y / uResolution.y) * 2.0 - 1.0)
     );
     gl_Position = vec4(clip, 0.0, 1.0);
-    gl_PointSize = max(aSize, 2.0);
+    gl_PointSize = max(aSize * uPixelRatio, 2.0);
   }
 `;
 
