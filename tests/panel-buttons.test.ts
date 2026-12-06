@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from '../src/core/Game';
+import { AgentsModule } from '../src/modules/agents/AgentsModule';
+import { BuildingsModule } from '../src/modules/buildings/BuildingsModule';
+import { ResearchModule } from '../src/modules/research/ResearchModule';
+import { ResourcesModule } from '../src/modules/resources/ResourcesModule';
+import { renderAgentPanel } from '../src/ui/agentPanel';
+import { renderBuildingPanel } from '../src/ui/buildingPanel';
+import { renderResearchPanel } from '../src/ui/researchPanel';
+
+describe('live panel buttons', () => {
+  it('keeps actionable buttons and their keyboard focus across render ticks', async () => {
+    localStorage.clear();
+    const resources = new ResourcesModule();
+    const agents = new AgentsModule();
+    const buildings = new BuildingsModule();
+    const research = new ResearchModule();
+    const game = new Game();
+    game.register(resources).register(research).register(agents).register(buildings);
+    await game.boot();
+    resources.add('data', 200);
+    resources.add('compute', 100);
+    resources.add('capital', 100);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const render = () => {
+      renderBuildingPanel(host, game);
+      renderResearchPanel(host, game);
+      renderAgentPanel(host, game);
+    };
+    try {
+      render();
+      const actions = [
+        ['data-building-id', 'data-mine', () => buildings.count('data-mine') === 1],
+        ['data-research-id', 'data-compression', () => research.rank('data-compression') === 1],
+        ['data-agent-id', 'reasoner', () => agents.isTraining('reasoner')],
+      ] as const;
+      for (const [attribute, id, applied] of actions) {
+        const selector = `[${attribute}="${id}"] button`;
+        const button = host.querySelector<HTMLButtonElement>(selector)!;
+        button.focus();
+        for (let i = 0; i < 3; i++) render();
+        expect(host.querySelector(selector)).toBe(button);
+        expect(document.activeElement).toBe(button);
+        button.click();
+        render();
+        expect(applied()).toBe(true);
+      }
+    } finally {
+      host.remove();
+      localStorage.clear();
+    }
+  });
+});

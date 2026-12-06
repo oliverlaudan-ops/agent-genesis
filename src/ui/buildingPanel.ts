@@ -26,38 +26,34 @@ export function renderBuildingPanel(host: HTMLElement, game: Game): void {
     host.appendChild(container);
   }
   const list = container.querySelector('.building-list')!;
-  list.innerHTML = '';
 
   for (const def of BUILDING_DEFS) {
-    const unlocked = bld.isUnlocked(def);
-    const count = bld.count(def.id);
-    const cost = bld.costFor(def);
-    const canAfford = res.snapshot().amounts && canAffordCost(res, cost);
-
-    const card = document.createElement('div');
-    card.className = 'building-card';
-    card.innerHTML = `
-      <div class="title">${def.name} <span style="float:right;color:var(--accent)">×${count}</span></div>
-      <div class="meta">${def.description}</div>
-      <div class="meta" style="color:var(--good)">+${def.produces.amount} ${resourceName(def.produces.resourceId)}/s each</div>
-    `;
-    if (!unlocked) {
-      const lock = document.createElement('div');
-      lock.className = 'meta';
-      lock.style.color = 'var(--fg-dim)';
-      lock.textContent = `🔒 Unlocks at ${def.unlockAt} buildings`;
-      card.appendChild(lock);
-    } else {
-      const btn = document.createElement('button');
-      btn.className = 'primary';
-      btn.disabled = !canAfford;
-      btn.textContent = `Buy · ${formatCost(cost)}`;
-      btn.addEventListener('click', () => {
-        bld.purchase(def.id);
-      });
-      card.appendChild(btn);
+    // Update existing controls in place: replacing a pressed button before
+    // pointerup drops the click and rebuilding also takes keyboard focus away.
+    let card = list.querySelector<HTMLElement>(`[data-building-id="${def.id}"]`);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'building-card';
+      card.dataset.buildingId = def.id;
+      card.innerHTML = `
+        <div class="title">${def.name} <span style="float:right;color:var(--accent)"></span></div>
+        <div class="meta">${def.description}</div>
+        <div class="meta" style="color:var(--good)">+${def.produces.amount} ${resourceName(def.produces.resourceId)}/s each</div>
+        <div class="meta building-lock" style="color:var(--fg-dim)">🔒 Unlocks at ${def.unlockAt} buildings</div>
+        <button type="button" class="primary"></button>
+      `;
+      card.querySelector('button')!.addEventListener('click', () => bld.purchase(def.id));
+      list.appendChild(card);
     }
-    list.appendChild(card);
+    const unlocked = bld.isUnlocked(def);
+    const cost = bld.costFor(def);
+    card.querySelector('.title span')!.textContent = `×${bld.count(def.id)}`;
+    card.querySelector<HTMLElement>('.building-lock')!.hidden = unlocked;
+    const button = card.querySelector('button')!;
+    button.hidden = !unlocked;
+    button.disabled = !unlocked || !canAffordCost(res, cost);
+    const text = `Buy · ${formatCost(cost)}`;
+    if (button.textContent !== text) button.textContent = text;
   }
 }
 

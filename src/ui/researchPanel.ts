@@ -26,43 +26,40 @@ export function renderResearchPanel(host: HTMLElement, game: Game): void {
     host.appendChild(container);
   }
   const list = container.querySelector('.research-list')!;
-  list.innerHTML = '';
 
+  let position = 0;
   for (const def of RESEARCH_DEFS) {
-    if (!resModule.isUnlocked(def)) continue;
+    let card = list.querySelector<HTMLElement>(`[data-research-id="${def.id}"]`);
+    if (!resModule.isUnlocked(def)) {
+      card?.remove();
+      continue;
+    }
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'building-card research-card';
+      card.dataset.researchId = def.id;
+      card.innerHTML = `
+        <div class="title">${def.name} <span style="float:right;color:var(--accent)"></span></div>
+        <div class="meta">${def.description}</div>
+        <button type="button" class="primary"></button>
+        <div class="meta research-maxed" style="color:var(--good);font-weight:600">✓ Maximized</div>
+      `;
+      card.querySelector('button')!.addEventListener('click', () => resModule.purchase(def.id));
+      list.insertBefore(card, list.children[position] ?? null);
+    }
+    position++;
 
     const rank = resModule.rank(def.id);
     const isMaxed = resModule.isMaxed(def);
     const cost = resModule.costFor(def);
-    const canAfford = canAffordCost(resources, cost);
-
-    const card = document.createElement('div');
-    card.className = 'building-card research-card'; // Reuse building-card styles
-    if (isMaxed) card.classList.add('maxed');
-
-    card.innerHTML = `
-      <div class="title">${def.name} <span style="float:right;color:var(--accent)">Rank ${rank}/${def.maxRank}</span></div>
-      <div class="meta">${def.description}</div>
-    `;
-
-    if (!isMaxed) {
-      const btn = document.createElement('button');
-      btn.className = 'primary';
-      btn.disabled = !canAfford;
-      btn.textContent = `Research · ${formatCost(cost)}`;
-      btn.addEventListener('click', () => {
-        resModule.purchase(def.id);
-      });
-      card.appendChild(btn);
-    } else {
-      const badge = document.createElement('div');
-      badge.className = 'meta';
-      badge.style.color = 'var(--good)';
-      badge.style.fontWeight = '600';
-      badge.textContent = '✓ Maximized';
-      card.appendChild(badge);
-    }
-    list.appendChild(card);
+    card.classList.toggle('maxed', isMaxed);
+    card.querySelector('.title span')!.textContent = `Rank ${rank}/${def.maxRank}`;
+    card.querySelector<HTMLElement>('.research-maxed')!.hidden = !isMaxed;
+    const button = card.querySelector('button')!;
+    button.hidden = isMaxed;
+    button.disabled = isMaxed || !canAffordCost(resources, cost);
+    const text = `Research · ${formatCost(cost)}`;
+    if (button.textContent !== text) button.textContent = text;
   }
 }
 
