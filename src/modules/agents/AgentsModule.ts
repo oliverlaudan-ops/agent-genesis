@@ -12,7 +12,7 @@ import type { Game } from '@core/Game';
 import type { GameModule } from '@core/GameModule';
 import { ResourcesModule } from '@modules/resources';
 import { AchievementsModule } from '@modules/achievements';
-import type { ResearchModule } from '@modules/research';
+import { RESEARCH_DEFS, type ResearchModule } from '@modules/research';
 import type { EpochModule } from '@modules/epoch';
 
 export type AgentArchetype = 'reasoner' | 'coder' | 'vision' | 'planner';
@@ -104,13 +104,16 @@ export const AGENT_DEFS: AgentDef[] = [
 
 const REASONER_TRAINING_COST = AGENT_DEFS.find((def) => def.id === 'reasoner')!.trainingCost;
 const DEFAULT_COMPUTE_RESERVE = 20;
+const PLANNER_RESEARCH_NODE = RESEARCH_DEFS.find((node) => node.id === 'data-compression')!;
 
 interface PlannerAutomation {
   enabled: boolean;
   computeReserve: number;
+  /** Fixed target, not a standing instruction to save for every rank. */
+  dataCompressionRank?: number;
 }
 
-export type PlannerAutomationStatus = 'locked' | 'off' | 'training' | 'waiting' | 'ready';
+export type PlannerAutomationStatus = 'locked' | 'off' | 'training' | 'waiting' | 'saving' | 'ready';
 
 function validComputeReserve(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -257,6 +260,7 @@ export class AgentsModule implements GameModule {
     this.state.population = { reasoner: 0, coder: 0, vision: 0, planner: 0 };
     this.state.trainingProgress = { reasoner: 0, coder: 0, vision: 0, planner: 0 };
     this.state.plannerAutomation.enabled = false;
+    delete this.state.plannerAutomation.dataCompressionRank;
     this.bus.emit('agents:reset', { population: { ...this.state.population } });
   }
 
@@ -296,11 +300,51 @@ export class AgentsModule implements GameModule {
     return true;
   }
 
+  nextDataCompressionRank(): number | undefined {
+    const research = this.research;
+    if (!research?.isUnlocked(PLANNER_RESEARCH_NODE) || research.isMaxed(PLANNER_RESEARCH_NODE)) {
+      return undefined;
+    }
+    return research.rank(PLANNER_RESEARCH_NODE.id) + 1;
+  }
+
+  setPlannerResearchGoal(saveForDataCompression: boolean): boolean {
+    if (!saveForDataCompression) {
+      delete this.state.plannerAutomation.dataCompressionRank;
+      return true;
+    }
+    const rank = this.nextDataCompressionRank();
+    if (this.population('planner') === 0 || rank === undefined) return false;
+    this.state.plannerAutomation.dataCompressionRank = rank;
+    return true;
+  }
+
+  plannerResearchGoal() {
+    const rank = this.state.plannerAutomation.dataCompressionRank;
+    if (rank === undefined || !this.research) return undefined;
+    const complete = this.research.rank(PLANNER_RESEARCH_NODE.id) >= rank;
+    // Use the real price, including rank scaling and any achievement discount.
+    const cost = complete ? {} : this.research.costFor(PLANNER_RESEARCH_NODE);
+    return { rank, complete, cost };
+  }
+
   plannerAutomationStatus(): PlannerAutomationStatus {
     if (this.population('planner') === 0) return 'locked';
     const { enabled, computeReserve } = this.state.plannerAutomation;
     if (!enabled) return 'off';
     if (this.isTraining('reasoner')) return 'training';
+
+    const goal = this.plannerResearchGoal();
+    if (goal && !goal.complete) {
+      for (const [id, cost = 0] of Object.entries(goal.cost)) {
+        const ordinaryReserve = id === 'compute' ? computeReserve : 0;
+        const remaining = this.resources.get(id) - (REASONER_TRAINING_COST[id] ?? 0);
+        // Where research needs more than the ordinary reserve, keep the
+        // research price (not the sum of both) after paying for training.
+        if (cost > ordinaryReserve && remaining < cost) return 'saving';
+      }
+    }
+
     const computeCost = REASONER_TRAINING_COST.compute ?? 0;
     if (this.resources.get('compute') - computeCost < computeReserve) return 'waiting';
     for (const [id, cost] of Object.entries(REASONER_TRAINING_COST)) {
@@ -332,9 +376,13 @@ export class AgentsModule implements GameModule {
     // Older and invalid saves must never silently turn on spending.
     const rule = d.plannerAutomation;
     const reserve = rule?.computeReserve;
+    const rank = rule?.dataCompressionRank;
+    const validRank = typeof rank === 'number' && Number.isInteger(rank)
+      && rank >= 1 && rank <= PLANNER_RESEARCH_NODE.maxRank && this.population('planner') > 0;
     this.state.plannerAutomation = {
       enabled: rule?.enabled === true && validComputeReserve(reserve) && this.population('planner') > 0,
       computeReserve: validComputeReserve(reserve) ? reserve : DEFAULT_COMPUTE_RESERVE,
+      ...(validRank ? { dataCompressionRank: rank } : {}),
     };
   }
 }
