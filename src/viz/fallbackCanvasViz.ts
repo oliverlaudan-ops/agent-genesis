@@ -66,29 +66,33 @@ export class FallbackCanvasViz {
     const cx = this.width / 2;
     const cy = this.height / 2;
     const ringRadius = Math.min(this.width, this.height) * 0.28;
-    this.clouds.clear();
     AGENT_DEFS.forEach((def, i) => {
       const angle = (i / AGENT_DEFS.length) * Math.PI * 2;
-      this.clouds.set(def.id, {
-        def,
-        particles: [],
-        targetCount: 0,
-        currentCount: 0,
-        training: 0,
-        trainingPhase: 0,
-        cx: cx + Math.cos(angle) * ringRadius,
-        cy: cy + Math.sin(angle) * ringRadius,
-      });
+      const x = cx + Math.cos(angle) * ringRadius;
+      const y = cy + Math.sin(angle) * ringRadius;
+      const cloud = this.clouds.get(def.id);
+      if (cloud) {
+        cloud.cx = x;
+        cloud.cy = y;
+      } else {
+        this.clouds.set(def.id, {
+          def, cx: x, cy: y, particles: [], targetCount: 0, currentCount: 0,
+          training: 0, trainingPhase: 0,
+        });
+      }
     });
   }
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(rect.width * this.dpr);
-    this.canvas.height = Math.floor(rect.height * this.dpr);
+    const nextWidth = Math.max(1, Math.floor(rect.width * this.dpr));
+    const nextHeight = Math.max(1, Math.floor(rect.height * this.dpr));
+    if (this.canvas.width !== nextWidth) this.canvas.width = nextWidth;
+    if (this.canvas.height !== nextHeight) this.canvas.height = nextHeight;
     this.width = rect.width;
     this.height = rect.height;
+    this.initClouds();
   }
 
   advanceTrainingPhase(dt: number): void {

@@ -86,10 +86,8 @@ class WebGLRenderer {
   private height = 0;
   private dpr = 1;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, gl: WebGLRenderingContext | WebGL2RenderingContext) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) throw new Error('WebGL not available');
     this.gl = gl;
 
     const program = this.createProgram();
@@ -138,15 +136,12 @@ class WebGLRenderer {
     const nextWidth = Math.max(1, Math.floor(rect.width * this.dpr));
     const nextHeight = Math.max(1, Math.floor(rect.height * this.dpr));
 
-    // Avoid touching the canvas size if nothing changed; resetting the
-    // dimensions on mobile can destroy/recreate the WebGL context.
-    if (this.canvas.width === nextWidth && this.canvas.height === nextHeight) return;
-
-    this.canvas.width = nextWidth;
-    this.canvas.height = nextHeight;
+    // Setting either dimension clears the backing buffer. Leave it alone
+    // when it already matches, but always update CSS geometry and centers.
+    if (this.canvas.width !== nextWidth) this.canvas.width = nextWidth;
+    if (this.canvas.height !== nextHeight) this.canvas.height = nextHeight;
     this.width = rect.width;
     this.height = rect.height;
-
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     this.initClouds();
   }
@@ -155,18 +150,19 @@ class WebGLRenderer {
     const cx = this.width / 2;
     const cy = this.height / 2;
     const ringRadius = Math.min(this.width, this.height) * 0.28;
-    this.clouds.clear();
     AGENT_DEFS.forEach((def, i) => {
       const angle = (i / AGENT_DEFS.length) * Math.PI * 2;
-      this.clouds.set(def.id, {
-        def,
-        cx: cx + Math.cos(angle) * ringRadius,
-        cy: cy + Math.sin(angle) * ringRadius,
-        targetCount: 0,
-        currentCount: 0,
-        training: 0,
-        trainingPhase: 0,
-      });
+      const x = cx + Math.cos(angle) * ringRadius;
+      const y = cy + Math.sin(angle) * ringRadius;
+      const cloud = this.clouds.get(def.id);
+      if (cloud) {
+        cloud.cx = x;
+        cloud.cy = y;
+      } else {
+        this.clouds.set(def.id, {
+          def, cx: x, cy: y, targetCount: 0, currentCount: 0, training: 0, trainingPhase: 0,
+        });
+      }
     });
   }
 
@@ -201,14 +197,16 @@ class WebGLRenderer {
     for (const cloud of this.clouds.values()) {
       cloud.currentCount += (cloud.targetCount - cloud.currentCount) * 0.05;
       const want = Math.floor(cloud.currentCount);
-      if (want <= 0) continue;
+      // Show the first training job before it has produced any agents.
+      const visibleParticles = Math.max(want, cloud.training > 0 ? 12 : 0);
+      if (visibleParticles <= 0) continue;
 
       const pulseAmt = cloud.training;
       const pulse = 1 + 0.15 * pulseAmt * (0.5 + 0.5 * Math.sin(cloud.trainingPhase));
       const baseSize = cloud.def.baseSize * pulse;
       const pop = want / 6;
 
-      this.drawCloud(cloud, want, baseSize, pop);
+      this.drawCloud(cloud, visibleParticles, baseSize, pop);
     }
 
     const err = gl.getError();
@@ -362,25 +360,36 @@ export class WebGLViz {
   readonly id = 'viz';
   private canvas: HTMLCanvasElement;
   private renderer: WebGLRenderer | FallbackCanvasViz;
-  private fallbackActivated = false;
 
   constructor(canvas: HTMLCanvasElement, preferFallback = false) {
     this.canvas = canvas;
     if (preferFallback) {
-      console.info('[WebGLViz] touch/mobile device detected, using Canvas2D renderer');
       this.renderer = new FallbackCanvasViz(canvas);
-      this.fallbackActivated = true;
       return;
     }
 
+    let context: WebGLRenderingContext | WebGL2RenderingContext | null = null;
     try {
-      this.renderer = new WebGLRenderer(canvas);
+      context = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (!context) throw new Error('WebGL not available');
+      this.renderer = new WebGLRenderer(canvas, context);
       this.attachContextListeners();
     } catch (err) {
       console.warn('[WebGLViz] WebGL initialization failed, falling back to Canvas2D:', err);
-      this.renderer = new FallbackCanvasViz(canvas);
-      this.fallbackActivated = true;
+      // A canvas that accepted a WebGL context cannot provide a 2D context,
+      // even if shader creation subsequently failed.
+      this.renderer = context ? this.createFreshFallback() : new FallbackCanvasViz(canvas);
     }
+  }
+
+  private createFreshFallback(): FallbackCanvasViz {
+    const fresh = this.canvas.cloneNode(false) as HTMLCanvasElement;
+    // Only swap the mounted surface after acquiring a usable 2D context.
+    const fallback = new FallbackCanvasViz(fresh);
+    this.canvas.replaceWith(fresh);
+    this.canvas = fresh;
+    fallback.resize();
+    return fallback;
   }
 
   private attachContextListeners(): void {
@@ -394,31 +403,18 @@ export class WebGLViz {
   }
 
   private activateFallback(): void {
-    if (this.fallbackActivated) return;
-    this.fallbackActivated = true;
+    if (!(this.renderer instanceof WebGLRenderer)) return;
     const offset = this.renderer.getRafOffset();
-    const clouds = this.renderer.getClouds();
-
-    // WebGL has consumed the canvas surface; create a fresh element so 2D
-    // can claim it. Copy the visible identity over from the old element.
-    const fresh = document.createElement('canvas');
-    fresh.id = this.canvas.id;
-    fresh.className = this.canvas.className;
-    fresh.style.cssText = this.canvas.style.cssText;
-    this.canvas.parentNode?.replaceChild(fresh, this.canvas);
-    this.canvas = fresh;
-
-    this.renderer = new FallbackCanvasViz(fresh);
+    const previousClouds = this.renderer.getClouds();
+    this.renderer = this.createFreshFallback();
     this.renderer.setRafOffset(offset);
-    // Carry over current cloud counts so the switch is seamless.
-    const targetMap = new Map<AgentArchetype, number>();
-    for (const [id, cloud] of clouds) {
-      targetMap.set(id, cloud.targetCount);
-    }
-    this.renderer.initClouds();
     for (const [id, cloud] of this.renderer.getClouds()) {
-      cloud.targetCount = targetMap.get(id) ?? 0;
-      cloud.currentCount = cloud.targetCount;
+      const old = previousClouds.get(id);
+      if (!old) continue;
+      cloud.targetCount = old.targetCount;
+      cloud.currentCount = old.currentCount;
+      cloud.training = old.training;
+      cloud.trainingPhase = old.trainingPhase;
     }
   }
 
@@ -460,6 +456,6 @@ export class WebGLViz {
    * True when the fallback Canvas2D renderer is active (WebGL unavailable or failed).
    */
   isFallback(): boolean {
-    return this.fallbackActivated || this.renderer instanceof FallbackCanvasViz;
+    return this.renderer instanceof FallbackCanvasViz;
   }
 }
