@@ -108,7 +108,7 @@ interface PanelLayout {
   /** Hosts the (desktop) research panel. */
   researchHost: HTMLElement;
   /** Hosts the (desktop) agents panel. */
-  rightPanel: HTMLElement;
+  agentsHost: HTMLElement;
   /** Hosts the (desktop) controls panel. */
   controlsHost: HTMLElement;
   /** Hosts the prestige panel on desktop (below controls). */
@@ -164,20 +164,13 @@ function buildDesktopLayout(canvas = document.createElement('canvas')): PanelLay
   rightPanel.style.flexDirection = 'column';
   rightPanel.style.gap = '20px';
 
+  // The whole desktop column scrolls. Shrinkable nested scroll areas
+  // previously collapsed the Prestige panel under long agent lists.
   const controlsHost = document.createElement('div');
-  rightPanel.appendChild(controlsHost);
-
   const prestigeHost = document.createElement('div');
-  prestigeHost.style.flex = '1 1 auto';
-  prestigeHost.style.minHeight = '0';
-  prestigeHost.style.overflowY = 'auto';
-  rightPanel.appendChild(prestigeHost);
-
+  const agentsHost = document.createElement('div');
   const statsAchievementsHost = document.createElement('div');
-  statsAchievementsHost.style.flex = '1 1 auto';
-  statsAchievementsHost.style.minHeight = '0';
-  statsAchievementsHost.style.overflowY = 'auto';
-  rightPanel.appendChild(statsAchievementsHost);
+  rightPanel.append(controlsHost, prestigeHost, agentsHost, statsAchievementsHost);
 
   root.append(leftPanel, vizPanel, rightPanel);
 
@@ -185,7 +178,7 @@ function buildDesktopLayout(canvas = document.createElement('canvas')): PanelLay
     statsBar,
     buildingHost,
     researchHost,
-    rightPanel,
+    agentsHost,
     controlsHost,
     prestigeHost,
     statsAchievementsHost,
@@ -277,7 +270,7 @@ function buildMobileLayout(canvas = document.createElement('canvas')): PanelLayo
     statsBar,
     buildingHost: wrappers.buildings,
     researchHost: wrappers.research,
-    rightPanel: wrappers.agents,
+    agentsHost: wrappers.agents,
     controlsHost: wrappers.controls,
     prestigeHost: wrappers.prestige,
     statsAchievementsHost: wrappers.stats,
@@ -322,9 +315,9 @@ function renderAllPanels(): void {
     renderStatsBar(panelLayout.statsBar, game);
     renderBuildingPanel(panelLayout.buildingHost, game);
     renderResearchPanel(panelLayout.researchHost, game);
-    renderAgentPanel(panelLayout.rightPanel, game);
+    renderAgentPanel(panelLayout.agentsHost, game);
     renderControls(panelLayout.controlsHost, game, saveStatusEl);
-    renderPrestigePanel(panelLayout.prestigeHost, game);
+    renderPrestigePanel(panelLayout.prestigeHost, game, { hideLockedAction: currentLayout === 'desktop' });
     renderStatsAchievementsPanel(panelLayout.statsAchievementsHost, game);
   } catch (err) {
     console.error('[renderAllPanels] panel render failed:', err);

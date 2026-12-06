@@ -10,7 +10,11 @@ import { BuildingsModule } from '@modules/buildings';
 import { ResourcesModule } from '@modules/resources';
 import { ResearchModule } from '@modules/research';
 
-export function renderPrestigePanel(host: HTMLElement, game: Game): void {
+export function renderPrestigePanel(
+  host: HTMLElement,
+  game: Game,
+  { hideLockedAction = false }: { hideLockedAction?: boolean } = {},
+): void {
   const prestige = game.modules.get('prestige') as PrestigeModule | undefined;
   if (!prestige) return;
 
@@ -130,6 +134,7 @@ export function renderPrestigePanel(host: HTMLElement, game: Game): void {
   headStartValue.textContent = `Data ${headStart.data.toLocaleString()} · Compute ${headStart.compute.toLocaleString()}`;
   gainedValue.textContent = `+${gained.toLocaleString()}`;
   realignBtn.disabled = !allowed;
+  realignBtn.hidden = hideLockedAction && !allowed;
   const buildingOk = totalBuildings >= 50;
   const alignmentOk = capBonus > 0.0001 || ethicalRanks > 0;
   requirementNote.innerHTML = allowed

@@ -224,6 +224,10 @@ body {
   overscroll-behavior: contain;
 }
 
+#right-panel > div {
+  flex: none;
+}
+
 .panel h2 {
   margin: 0 0 4px 0;
   font-size: 13px;

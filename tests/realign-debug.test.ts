@@ -5,6 +5,7 @@ import { BuildingsModule } from '../src/modules/buildings/BuildingsModule';
 import { AgentsModule } from '../src/modules/agents/AgentsModule';
 import { ResearchModule } from '../src/modules/research/ResearchModule';
 import { PrestigeModule } from '../src/modules/prestige/PrestigeModule';
+import { renderPrestigePanel } from '../src/ui/prestigePanel';
 
 describe('Realign debug', () => {
   let game: Game;
@@ -61,5 +62,31 @@ describe('Realign debug', () => {
     expect(bld.totalBuildings()).toBeGreaterThanOrEqual(50);
     expect(research.getEffect('resourceCapBonus', 'alignment')).toBeGreaterThan(0);
     expect(prestige.realignAllowed()).toBe(true);
+  });
+
+  it('reveals the existing desktop action only when ready while mobile retains its disabled button', () => {
+    const desktop = document.createElement('div');
+    const mobile = document.createElement('div');
+    const render = () => {
+      renderPrestigePanel(desktop, game, { hideLockedAction: true });
+      renderPrestigePanel(mobile, game);
+    };
+    render();
+    const desktopButton = desktop.querySelector<HTMLButtonElement>('#prestige-realign-btn')!;
+    const mobileButton = mobile.querySelector<HTMLButtonElement>('#prestige-realign-btn')!;
+    expect(desktopButton.hidden).toBe(true);
+    expect(mobileButton.hidden).toBe(false);
+    expect(mobileButton.disabled).toBe(true);
+
+    bld.deserialize({ counts: { 'data-mine': 50 } });
+    res.add('capital', 1000);
+    res.add('data', 1000);
+    res.add('compute', 1000);
+    expect(research.purchase('ethical-oversight')).toBe(true);
+    render();
+    expect(desktop.querySelector('#prestige-realign-btn')).toBe(desktopButton);
+    expect(desktopButton.hidden).toBe(false);
+    expect(desktopButton.disabled).toBe(false);
+    expect(mobileButton.disabled).toBe(false);
   });
 });

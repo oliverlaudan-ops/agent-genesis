@@ -15,6 +15,8 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ### Fixed
 
+- Show Realign Lab directly below Controls on desktop once available, without requiring the mobile Prestige tab.
+
 - Give even single-agent swarms a clear colored center and higher-contrast particles on desktop and high-DPI displays.
 
 - Recover agent clouds from their actual roster, preserve them when resizing, and switch to a fresh Canvas2D surface if desktop WebGL initialization fails. The first active training job is now visible in WebGL.
