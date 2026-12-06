@@ -13,6 +13,8 @@ Releases follow [Semantic Versioning](https://semver.org/) loosely for a hobby p
 
 ### Fixed
 
+- Buy, Research and Train buttons retain their DOM nodes between ticks so normal clicks and keyboard focus are no longer lost during the simulation.
+
 - A stale first animation frame after a layout change can no longer roll new training progress below zero.
 - Crossing the desktop/mobile breakpoint now moves the existing visualization canvas and resizes its renderer instead of registering a duplicate module and stopping the game.
 - Particle cloud state and gameplay progress survive repeated layout changes, including the Canvas2D and no-renderer fallbacks.

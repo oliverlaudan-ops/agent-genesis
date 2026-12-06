@@ -30,41 +30,43 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
   }
   renderPlannerRule(container, ag, res, game);
   const list = container.querySelector('.agent-list')!;
-  list.innerHTML = '';
 
   for (const def of AGENT_DEFS) {
     const pop = ag.population(def.id);
     const training = ag.trainingProgressFor(def.id);
     const inTraining = ag.isTraining(def.id);
 
-    const card = document.createElement('div');
-    card.className = 'agent-card';
-    card.style.borderLeft = `3px solid ${def.color}`;
-    card.innerHTML = `
-      <div class="title">${def.name} <span style="float:right;color:var(--accent)">×${pop}</span></div>
-      <div class="meta">${def.description}</div>
-    `;
-
-    // Epoch wheel slot sits between description and the boost badge.
-    const epochSlot = document.createElement('div');
-    epochSlot.className = 'epoch-wheel-slot';
-    epochSlot.style.cssText = 'display:flex;justify-content:flex-end;margin:-4px 0 2px 0;';
-    const epochWheel = document.createElement('div');
-    epochWheel.className = 'epoch-wheel-container';
-    epochSlot.appendChild(epochWheel);
-    card.appendChild(epochSlot);
-
-    // Render if the epoch module is available; otherwise leave the slot
-    // empty for backwards compatibility during parallel work.
+    let card = list.querySelector<HTMLElement>(`[data-agent-id="${def.id}"]`);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'agent-card';
+      card.dataset.agentId = def.id;
+      card.style.borderLeft = `3px solid ${def.color}`;
+      card.innerHTML = `
+        <div class="title">${def.name} <span style="float:right;color:var(--accent)"></span></div>
+        <div class="meta">${def.description}</div>
+        <div class="epoch-wheel-slot" style="display:flex;justify-content:flex-end;margin:-4px 0 2px 0">
+          <div class="epoch-wheel-container"></div>
+        </div>
+        <div class="boost-badge"></div>
+        <div class="training-bar" style="height:6px;background:var(--bg-elev);border-radius:3px;overflow:hidden">
+          <div style="height:100%;background:${def.color};transition:width 0.2s"></div>
+        </div>
+        <div class="meta training-label"></div>
+        <button type="button" class="primary">Train · ${formatCost(def.trainingCost)} · ${def.trainingTime}s</button>
+      `;
+      card.querySelector('button')!.addEventListener('click', () => ag.startTraining(def.id));
+      list.appendChild(card);
+    }
+    card.querySelector('.title span')!.textContent = `×${pop}`;
     if (game.modules.get('epoch')) {
-      renderEpochWheel(epochWheel, def.id, game);
+      renderEpochWheel(card.querySelector<HTMLElement>('.epoch-wheel-container')!, def.id, game);
     }
 
     // Boost badge: shows the current effective multiplier for this agent's
     // target. Stays visible at all times so the player can see at a glance
     // which agents are doing work and how much. Greyed out at pop=0.
-    const boostBadge = document.createElement('div');
-    boostBadge.className = 'boost-badge';
+    const boostBadge = card.querySelector('.boost-badge')!;
     const target = def.boosts.resourceId === '*'
       ? 'all resources'
       : resourceName(def.boosts.resourceId);
@@ -76,29 +78,16 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     boostBadge.innerHTML = pop > 0
       ? `<span class="boost-active">+${effectivePct}%</span> ${target} <span class="boost-detail">(base ${perAgentPct}%/pop · ×${pop})</span>`
       : `<span class="boost-idle">+${perAgentPct}%/pop</span> ${target}`;
-    card.appendChild(boostBadge);
 
+    const bar = card.querySelector<HTMLElement>('.training-bar')!;
+    const label = card.querySelector<HTMLElement>('.training-label')!;
+    const trainButton = card.querySelector('button')!;
+    bar.hidden = label.hidden = !inTraining;
+    trainButton.hidden = trainButton.disabled = inTraining;
     if (inTraining) {
-      const bar = document.createElement('div');
-      bar.style.cssText = 'height:6px;background:var(--bg-elev);border-radius:3px;overflow:hidden;';
-      const fill = document.createElement('div');
-      fill.style.cssText = `height:100%;width:${(training * 100).toFixed(1)}%;background:${def.color};transition:width 0.2s;`;
-      bar.appendChild(fill);
-      card.appendChild(bar);
-      const label = document.createElement('div');
-      label.className = 'meta';
+      bar.querySelector('div')!.style.width = `${(training * 100).toFixed(1)}%`;
       label.textContent = `Training… ${(training * 100).toFixed(0)}%`;
-      card.appendChild(label);
-    } else {
-      const btn = document.createElement('button');
-      btn.className = 'primary';
-      btn.textContent = `Train · ${formatCost(def.trainingCost)} · ${def.trainingTime}s`;
-      btn.addEventListener('click', () => {
-        ag.startTraining(def.id);
-      });
-      card.appendChild(btn);
     }
-    list.appendChild(card);
   }
 }
 
@@ -114,8 +103,7 @@ const PLANNER_STATUS: Record<PlannerAutomationStatus, string> = {
 function renderPlannerRule(container: HTMLElement, ag: AgentsModule, res: ResourcesModule, game: Game): void {
   let rule = container.querySelector<HTMLElement>('.planner-rule');
   if (!rule) {
-    // The agent cards are rebuilt on every game tick. Keep these controls
-    // outside that list so input focus and in-progress edits survive ticks.
+    // Create controls once so input focus and in-progress edits survive ticks.
     rule = document.createElement('section');
     rule.className = 'agent-card planner-rule';
     rule.setAttribute('aria-label', 'Planner order');
