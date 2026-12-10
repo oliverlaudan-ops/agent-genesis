@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Game } from '../src/core/Game';
 import { ResourcesModule } from '../src/modules/resources/ResourcesModule';
 import { BuildingsModule } from '../src/modules/buildings/BuildingsModule';
@@ -16,6 +16,7 @@ describe('Realign debug', () => {
   let prestige: PrestigeModule;
 
   beforeEach(async () => {
+    localStorage.clear();
     game = new Game();
     res = new ResourcesModule();
     prestige = new PrestigeModule();
@@ -62,6 +63,67 @@ describe('Realign debug', () => {
     expect(bld.totalBuildings()).toBeGreaterThanOrEqual(50);
     expect(research.getEffect('resourceCapBonus', 'alignment')).toBeGreaterThan(0);
     expect(prestige.realignAllowed()).toBe(true);
+  });
+
+  it('projects both new starting bonuses and applies those exact resources on reset', () => {
+    bld.deserialize({ counts: { 'data-mine': 50 } });
+    research.deserialize({ ranks: { 'ethical-oversight': 1 } });
+    prestige.deserialize({ insight: 9 });
+
+    expect(prestige.headStartBonus()).toEqual({ data: 10, compute: 0 });
+    const preview = prestige.previewRealign();
+    expect(preview).toEqual({
+      insightGained: 5, totalInsight: 14, productionMultiplier: 1.28,
+      headStart: { data: 20, compute: 10 },
+    });
+    expect(prestige.insight()).toBe(9);
+    expect(bld.totalBuildings()).toBe(50);
+    expect(prestige.performRealign()).toBe(true);
+    expect(res.get('data')).toBe(25 + preview.headStart.data);
+    expect(res.get('compute')).toBe(50 + preview.headStart.compute);
+  });
+
+  it('opens a preview without resetting and cancels without changing the run', () => {
+    bld.deserialize({ counts: { 'data-mine': 50 } });
+    research.deserialize({ ranks: { 'ethical-oversight': 1 } });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const reset = vi.spyOn(prestige, 'performRealign');
+    try {
+      renderPrestigePanel(host, game);
+      const dialog = host.querySelector('dialog')!;
+      dialog.showModal = () => { dialog.open = true; };
+      dialog.close = () => {
+        dialog.open = false;
+        dialog.dispatchEvent(new Event('close'));
+      };
+      const trigger = host.querySelector<HTMLButtonElement>('#prestige-realign-btn')!;
+      const cancel = host.querySelector<HTMLButtonElement>('[data-realign-cancel]')!;
+      const approve = host.querySelector<HTMLButtonElement>('[data-realign-confirm]')!;
+      expect(host.querySelector('#prestige-headstart-value')?.textContent).toBe('+10 Data · +0 Compute');
+      trigger.click();
+      expect(dialog.open).toBe(true);
+      expect(document.activeElement).toBe(cancel);
+      expect(dialog.textContent).toContain('+5 Insight (5 total)');
+      expect(dialog.textContent).toContain('×1.10 global production');
+      expect(reset).not.toHaveBeenCalled();
+      cancel.click();
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+      approve.click();
+      expect(reset).not.toHaveBeenCalled();
+
+      trigger.click();
+      bld.deserialize({ counts: { 'data-mine': 49 } });
+      renderPrestigePanel(host, game);
+      expect(dialog.open).toBe(false);
+      approve.click();
+      expect(reset).not.toHaveBeenCalled();
+      expect(prestige.insight()).toBe(0);
+    } finally {
+      host.remove();
+      reset.mockRestore();
+    }
   });
 
   it('reveals the existing desktop action only when ready while mobile retains its disabled button', () => {

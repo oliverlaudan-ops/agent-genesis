@@ -26,6 +26,13 @@ interface PrestigeState {
   insight: number;
 }
 
+interface RealignPreview {
+  insightGained: number;
+  totalInsight: number;
+  productionMultiplier: number;
+  headStart: { data: number; compute: number };
+}
+
 interface ModulesLike {
   agents?: {
     totalPopulation(): number;
@@ -113,12 +120,24 @@ export class PrestigeModule implements GameModule {
     return capBonus > 0.0001 && totalBuildings >= 50;
   }
 
+  /** Project the reward with the earned Insight included, without changing the run. */
+  previewRealign(): RealignPreview {
+    const insightGained = this.insightGainedOnRealign();
+    const totalInsight = this.state.insight + insightGained;
+    return {
+      insightGained,
+      totalInsight,
+      productionMultiplier: this.globalProductionMult(totalInsight),
+      headStart: this.headStartBonus(totalInsight),
+    };
+  }
+
   /** Convert the current run into insight, reset the run, save, and emit bus events. */
   performRealign(): boolean {
     if (!this.realignAllowed()) return false;
-    const insightGained = this.insightGainedOnRealign();
+    const { insightGained, totalInsight } = this.previewRealign();
     const previous = this.state.insight;
-    this.state.insight += insightGained;
+    this.state.insight = totalInsight;
 
     // Reset every other module's current-run state before saving so the
     // next run starts fresh while preserving our newly earned insight.
@@ -143,15 +162,15 @@ export class PrestigeModule implements GameModule {
   }
 
   /** Global multiplier applied to all production, based on insight. */
-  globalProductionMult(): number {
-    return 1 + this.state.insight * 0.02;
+  globalProductionMult(insight = this.state.insight): number {
+    return 1 + insight * 0.02;
   }
 
   /** Starting bonus resources for the next run after realigning. */
-  headStartBonus(): { data: number; compute: number } {
+  headStartBonus(insight = this.state.insight): { data: number; compute: number } {
     return {
-      data: Math.floor(this.state.insight / 5) * 10,
-      compute: Math.floor(this.state.insight / 10) * 10,
+      data: Math.floor(insight / 5) * 10,
+      compute: Math.floor(insight / 10) * 10,
     };
   }
 
