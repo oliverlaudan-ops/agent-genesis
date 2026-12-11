@@ -37,6 +37,13 @@ collapses to a viz-on-top + tabbed-panel-below design. Resources, Buildings,
 Agents, and Controls live behind a tab strip. Safe-area insets are respected
 on notched devices.
 
+## Opening economy
+
+New runs start with 17 Capital: enough for one Data Mine and one GPU Rack
+without waiting for a VC Fund. A VC Fund reinvests Data to generate ongoing
+Capital, and Coders boost that income. Realignment applies the new starting
+balance; continuing a saved run does not change its balance.
+
 ## Planner order
 
 After training your first Planner, open **Agents** and enable **Auto-train Reasoners**.

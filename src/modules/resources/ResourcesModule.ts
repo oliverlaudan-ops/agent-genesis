@@ -60,11 +60,12 @@ interface HeadStartBonus {
   compute: number;
 }
 
+const STARTING_AMOUNTS = { compute: 50, data: 25, capital: 17, alignment: 0.5 };
+
 export class ResourcesModule implements GameModule {
   readonly id = 'resources';
 
   private state!: ResourcesState;
-  private initialAmounts = { compute: 50, data: 25, capital: 10, alignment: 0.5 };
   private bus!: Game['bus'];
   private gameRef?: Game;
   // Derived contributions are rebuilt by their owning modules on init/load.
@@ -83,10 +84,10 @@ export class ResourcesModule implements GameModule {
       headStart = prestigeLike.headStartBonus();
     }
     this.state.amounts = {
-      compute: this.initialAmounts.compute + (headStart.compute ?? 0),
-      data: this.initialAmounts.data + (headStart.data ?? 0),
-      capital: this.initialAmounts.capital,
-      alignment: this.initialAmounts.alignment,
+      compute: STARTING_AMOUNTS.compute + (headStart.compute ?? 0),
+      data: STARTING_AMOUNTS.data + (headStart.data ?? 0),
+      capital: STARTING_AMOUNTS.capital,
+      alignment: STARTING_AMOUNTS.alignment,
     };
     this.state.rates = { compute: 0, data: 0, capital: 0, alignment: 0 };
     this.state.agentMultPerResource = {};
@@ -98,7 +99,7 @@ export class ResourcesModule implements GameModule {
     this.gameRef = game;
     this.bus = game.bus;
     this.state = {
-      amounts: { compute: 50, data: 25, capital: 10, alignment: 0.5 },
+      amounts: { ...STARTING_AMOUNTS },
       rates: { compute: 0, data: 0, capital: 0, alignment: 0 },
       agentMultPerResource: {},
       agentGlobalMult: 1,

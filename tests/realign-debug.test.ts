@@ -81,6 +81,7 @@ describe('Realign debug', () => {
     expect(prestige.performRealign()).toBe(true);
     expect(res.get('data')).toBe(25 + preview.headStart.data);
     expect(res.get('compute')).toBe(50 + preview.headStart.compute);
+    expect(res.get('capital')).toBe(17);
   });
 
   it('opens a preview without resetting and cancels without changing the run', () => {

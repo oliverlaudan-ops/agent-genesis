@@ -36,7 +36,7 @@ export const BUILDING_DEFS: BuildingDef[] = [
   {
     id: 'vc-fund',
     name: 'VC Fund',
-    description: 'Deploys capital-seeking strategies. The only path to growing Capital.',
+    description: 'Invest Data to earn Capital over time. Coders boost the income.',
     baseCost: { data: 20 },
     costMultiplier: 1.2,
     produces: { resourceId: 'capital', amount: 0.05 },
