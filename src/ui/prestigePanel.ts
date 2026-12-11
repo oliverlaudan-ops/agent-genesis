@@ -62,7 +62,7 @@ export function renderPrestigePanel(
     const headStartValue = document.createElement('span');
     headStartValue.id = 'prestige-headstart-value';
     headStartValue.style.color = 'var(--fg)';
-    headStartValue.textContent = 'Data 0 · Compute 0';
+    headStartValue.textContent = 'Locked';
     headStartRow.appendChild(headStartValue);
     card.appendChild(headStartRow);
 
@@ -80,12 +80,42 @@ export function renderPrestigePanel(
     realignBtn.id = 'prestige-realign-btn';
     realignBtn.className = 'primary';
     realignBtn.textContent = 'Realign Lab';
-    realignBtn.addEventListener('click', () => {
-      if (prestige.performRealign()) {
-        location.reload();
-      }
-    });
+    realignBtn.setAttribute('aria-haspopup', 'dialog');
     card.appendChild(realignBtn);
+
+    const dialog = document.createElement('dialog');
+    dialog.className = 'realign-dialog';
+    dialog.setAttribute('aria-labelledby', 'realign-dialog-title');
+    dialog.setAttribute('aria-describedby', 'realign-dialog-reset');
+    dialog.innerHTML = `
+      <h2 id="realign-dialog-title">Realign this run?</h2>
+      <p id="realign-dialog-reset"><strong>Reset:</strong> Current resources, buildings, agents and training, research, epochs and run stats.</p>
+      <p><strong>Keep:</strong> Permanent Insight, achievements, lifetime stats and settings.</p>
+      <p id="realign-dialog-preview"></p>
+      <p class="meta">Realigning saves immediately. For a backup, cancel and use Controls → Export.</p>
+      <div class="realign-dialog-actions">
+        <button type="button" data-realign-cancel autofocus>Cancel</button>
+        <button type="button" class="danger" data-realign-confirm>Confirm Realignment</button>
+      </div>`;
+    const cancel = dialog.querySelector<HTMLButtonElement>('[data-realign-cancel]')!;
+    const approve = dialog.querySelector<HTMLButtonElement>('[data-realign-confirm]')!;
+    const summary = dialog.querySelector<HTMLElement>('#realign-dialog-preview')!;
+    realignBtn.addEventListener('click', () => {
+      if (!prestige.realignAllowed() || dialog.open || typeof dialog.showModal !== 'function') return;
+      summary.textContent = describeNextRun(prestige.previewRealign());
+      dialog.showModal();
+      cancel.focus();
+    });
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => realignBtn.focus());
+    approve.addEventListener('click', () => {
+      // Ignore a stale action after Cancel, Escape, or a layout replacement.
+      if (!dialog.open || !dialog.isConnected) return;
+      const applied = prestige.performRealign();
+      dialog.close();
+      if (applied) location.reload();
+    });
+    card.appendChild(dialog);
 
     const requirementNote = document.createElement('div');
     requirementNote.id = 'prestige-requirement-note';
@@ -118,8 +148,8 @@ export function renderPrestigePanel(
 
   const insight = prestige.insight();
   const multiplier = prestige.globalProductionMult();
-  const headStart = prestige.headStartBonus();
-  const gained = prestige.insightGainedOnRealign();
+  const preview = prestige.previewRealign();
+  const { headStart, insightGained } = preview;
   const allowed = prestige.realignAllowed();
 
   const buildings = game.modules.get('buildings') as BuildingsModule | undefined;
@@ -131,8 +161,17 @@ export function renderPrestigePanel(
 
   insightValue.textContent = insight.toLocaleString();
   multiplierValue.textContent = `×${multiplier.toFixed(2)}`;
-  headStartValue.textContent = `Data ${headStart.data.toLocaleString()} · Compute ${headStart.compute.toLocaleString()}`;
-  gainedValue.textContent = `+${gained.toLocaleString()}`;
+  headStartValue.textContent = allowed ? describeHeadStart(headStart) : 'Locked';
+  gainedValue.textContent = allowed ? `+${insightGained.toLocaleString()}` : 'Locked';
+  const dialog = container.querySelector<HTMLDialogElement>('.realign-dialog');
+  if (dialog?.open) {
+    if (!allowed) dialog.close();
+    else {
+      const summary = dialog.querySelector<HTMLElement>('#realign-dialog-preview');
+      const text = describeNextRun(preview);
+      if (summary && summary.textContent !== text) summary.textContent = text;
+    }
+  }
   realignBtn.disabled = !allowed;
   realignBtn.hidden = hideLockedAction && !allowed;
   const buildingOk = totalBuildings >= 50;
@@ -140,4 +179,12 @@ export function renderPrestigePanel(
   requirementNote.innerHTML = allowed
     ? 'Ready to realign. Progress converts into permanent Insight.'
     : `<span style="color:${buildingOk ? 'var(--good)' : 'var(--bad)'}">Buildings ${totalBuildings}/50</span> · <span style="color:${alignmentOk ? 'var(--good)' : 'var(--bad)'}">Alignment bonus ${capBonus.toFixed(2)}</span>`;
+}
+
+function describeHeadStart(headStart: { data: number; compute: number }): string {
+  return `+${headStart.data.toLocaleString()} Data · +${headStart.compute.toLocaleString()} Compute`;
+}
+
+function describeNextRun(preview: ReturnType<PrestigeModule['previewRealign']>): string {
+  return `Next run: +${preview.insightGained.toLocaleString()} Insight (${preview.totalInsight.toLocaleString()} total) · ×${preview.productionMultiplier.toFixed(2)} global production · Start bonus: ${describeHeadStart(preview.headStart)}.`;
 }
