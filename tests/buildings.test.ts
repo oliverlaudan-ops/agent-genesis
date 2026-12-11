@@ -32,9 +32,20 @@ describe('BuildingsModule', () => {
     expect(res.getRate('data')).toBeGreaterThan(0);
   });
 
+  it('can build a Data Mine and a GPU Rack immediately without a VC Fund', () => {
+    expect(bld.purchase('data-mine')).toBe(true);
+    expect(bld.purchase('gpu-rack')).toBe(true);
+    expect(res.get('capital')).toBe(0);
+    bld.tick(0.1);
+    expect(res.getRate('capital')).toBe(0);
+    expect(bld.purchase('vc-fund')).toBe(true);
+    bld.tick(0.1);
+    expect(res.getRate('capital')).toBeCloseTo(0.05);
+  });
+
   it('refuses to purchase when broke', () => {
-    // Drain capital fully (10 starting + 0 top-up - 10 = 0)
-    res.spend({ capital: 10 });
+    // Drain the starting balance.
+    res.spend({ capital: res.get('capital') });
     expect(res.get('capital')).toBe(0);
     const ok = bld.purchase('data-mine');
     expect(ok).toBe(false);

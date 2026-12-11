@@ -12,7 +12,7 @@ describe('ResourcesModule', () => {
   it('starts with the default starting amounts', () => {
     expect(res.get('compute')).toBe(50);
     expect(res.get('data')).toBe(25);
-    expect(res.get('capital')).toBe(10);
+    expect(res.get('capital')).toBe(17);
     expect(res.get('alignment')).toBe(0.5);
   });
 
