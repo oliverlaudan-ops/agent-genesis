@@ -165,13 +165,15 @@ export class AgentsModule implements GameModule {
     // (default 1.0 = no research). Lower mult = faster.
     for (const def of AGENT_DEFS) {
       if (this.state.trainingProgress[def.id] > 0) {
-        const speedMult = this.research
+        const researchDurationMult = this.research
           ? this.research.trainingSpeedMult(def.id)
           : 1;
-        const achievementMult = this.achievements
+        const achievementSpeedMult = this.achievements
           ? this.achievements.bonusFor('trainingSpeed')
           : 1;
-        const p = this.state.trainingProgress[def.id] + dt / def.trainingTime / speedMult / achievementMult;
+        // Research scales duration; achievements scale speed.
+        const duration = def.trainingTime * researchDurationMult / achievementSpeedMult;
+        const p = this.state.trainingProgress[def.id] + dt / duration;
         if (p >= 1) {
           this.state.trainingProgress[def.id] = 0;
           this.state.population[def.id] += 1;

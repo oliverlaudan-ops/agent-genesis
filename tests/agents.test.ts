@@ -3,6 +3,9 @@ import { Game } from '../src/core/Game';
 import { ResourcesModule } from '../src/modules/resources/ResourcesModule';
 import { AgentsModule } from '../src/modules/agents/AgentsModule';
 import { AGENT_DEFS } from '../src/modules/agents/AgentsModule';
+import { AchievementsModule } from '../src/modules/achievements/AchievementsModule';
+import { ResearchModule } from '../src/modules/research/ResearchModule';
+import { StatsModule } from '../src/modules/stats/StatsModule';
 
 describe('AgentsModule', () => {
   let game: Game;
@@ -91,5 +94,40 @@ describe('AgentsModule', () => {
     expect(last).toBeDefined();
     expect(last.id).toBe('reasoner');
     expect(last.progress).toBe(0);
+  });
+});
+
+describe('training duration bonuses', () => {
+  it('unlocks First Steps on the first trainee and stacks it with Parallel Training', async () => {
+    const game = new Game();
+    const res = new ResourcesModule();
+    const research = new ResearchModule();
+    const achievements = new AchievementsModule();
+    const agents = new AgentsModule();
+    game.register(res).register(research).register(new StatsModule()).register(achievements).register(agents);
+    await game.boot();
+    res.add('data', 1000);
+    res.add('compute', 1000);
+
+    const trainReasoner = (): number => {
+      expect(agents.startTraining('reasoner')).toBe(true);
+      let steps = 0;
+      while (agents.isTraining('reasoner') && steps < 1000) {
+        achievements.tick();
+        agents.tick(0.01);
+        steps++;
+      }
+      expect(agents.isTraining('reasoner')).toBe(false);
+      return steps / 100;
+    };
+
+    expect(achievements.isUnlocked('first-steps')).toBe(false);
+    expect(trainReasoner()).toBe(8);
+    achievements.tick();
+    expect(achievements.isUnlocked('first-steps')).toBe(true);
+    expect(trainReasoner()).toBe(7.85);
+
+    research.deserialize({ ranks: { 'parallel-training': 1 } });
+    expect(trainReasoner()).toBe(6.82);
   });
 });
