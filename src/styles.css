@@ -603,3 +603,19 @@ button.primary:hover:not(:disabled) {
 .realign-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .realign-dialog-actions .danger { color: var(--bad); border-color: var(--bad); }
 .realign-dialog-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.offline-notice {
+  position: fixed;
+  z-index: 20;
+  top: calc(12px + var(--safe-top));
+  right: max(12px, var(--safe-right));
+  width: min(390px, calc(100vw - 24px));
+  padding: 12px 14px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #0008;
+}
+.offline-notice h2 { margin: 0 0 6px; font-size: 15px; }
+.offline-notice p { margin: 0 0 8px; line-height: 1.4; }

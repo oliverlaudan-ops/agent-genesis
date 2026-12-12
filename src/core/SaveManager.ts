@@ -15,7 +15,7 @@
  */
 import type { Game } from './Game';
 
-const STORAGE_KEY = 'agent-genesis:save:v1';
+export const STORAGE_KEY = 'agent-genesis:save:v1';
 const CURRENT_VERSION = 4 as const;
 
 export interface SaveBlob {
@@ -25,7 +25,23 @@ export interface SaveBlob {
 }
 
 export class SaveManager {
+  private rawLocal: string | null = null;
+  private savedAt: number | null = null;
+  localWritesEnabled = true;
+
   constructor(private game: Game) {}
+
+  get localSavedAt(): number | null {
+    return this.savedAt;
+  }
+
+  isLocalCurrent(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === this.rawLocal;
+    } catch {
+      return false;
+    }
+  }
 
   /** Collect every registered module's serializable state. */
   private snapshot(): SaveBlob {
@@ -58,8 +74,15 @@ export class SaveManager {
   /** Auto-save to localStorage. Returns true on success. */
   saveLocal(): boolean {
     try {
+      if (!this.localWritesEnabled || !this.isLocalCurrent()) return false;
       const blob = this.snapshot();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(blob));
+      // A backward clock jump must not move the production checkpoint back.
+      const savedAt = Math.max(Date.now(), this.savedAt ?? 0);
+      blob.savedAt = new Date(savedAt).toISOString();
+      const raw = JSON.stringify(blob);
+      localStorage.setItem(STORAGE_KEY, raw);
+      this.rawLocal = raw;
+      this.savedAt = savedAt;
       return true;
     } catch (err) {
       console.error('[save] localStorage write failed:', err);
@@ -69,11 +92,16 @@ export class SaveManager {
 
   /** Auto-load from localStorage. Returns true if a save was applied. */
   loadLocal(): boolean {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
     try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      this.rawLocal = raw;
+      this.savedAt = null;
+      if (!raw) return false;
       const blob = JSON.parse(raw) as SaveBlob;
-      return this.restore(blob);
+      if (!this.restore(blob)) return false;
+      const parsed = typeof blob.savedAt === 'string' ? Date.parse(blob.savedAt) : NaN;
+      this.savedAt = Number.isFinite(parsed) ? parsed : null;
+      return true;
     } catch (err) {
       console.error('[save] localStorage read failed:', err);
       return false;
@@ -100,9 +128,10 @@ export class SaveManager {
     try {
       const text = await file.text();
       const blob = JSON.parse(text) as SaveBlob;
-      const ok = this.restore(blob);
-      if (ok) this.game.bus.emit('load', undefined);
-      return ok;
+      if (!this.localWritesEnabled || !this.isLocalCurrent() || !this.restore(blob)) return false;
+      // Imported timestamps are never used as production checkpoints.
+      this.game.bus.emit('load', undefined);
+      return this.saveLocal();
     } catch (err) {
       console.error('[save] import failed:', err);
       return false;
@@ -111,6 +140,8 @@ export class SaveManager {
 
   /** Wipe all save state (memory + localStorage). */
   hardReset(): void {
+    if (!this.localWritesEnabled || !this.isLocalCurrent()) return;
+    this.localWritesEnabled = false; // A following pagehide must not recreate the erased save.
     localStorage.removeItem(STORAGE_KEY);
     this.game.bus.emit('reset', undefined);
   }
