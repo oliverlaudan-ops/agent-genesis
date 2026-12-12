@@ -122,6 +122,10 @@ export class BuildingsModule implements GameModule {
   }
 
   tick(_dt: number): void {
+    this.refreshProduction();
+  }
+
+  refreshProduction(): void {
     // Recompute total rate per resource from all buildings.
     const totals: Record<string, number> = {};
     for (const def of BUILDING_DEFS) {

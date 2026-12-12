@@ -195,6 +195,11 @@ export class AgentsModule implements GameModule {
       this.startTraining('reasoner');
     }
 
+    this.refreshProduction();
+  }
+
+  /** Rebuild passive rates without advancing training or starting orders. */
+  refreshProduction(): void {
     // Publish our current boost multipliers to the resources module so
     // BuildingsModule (which ticks after us, see Game module order) can
     // apply them on top of building output. We don't multiply here directly

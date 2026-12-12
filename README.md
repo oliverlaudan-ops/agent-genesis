@@ -37,6 +37,16 @@ collapses to a viz-on-top + tabbed-panel-below design. Resources, Buildings,
 Agents, and Controls live behind a tab strip. Safe-area insets are respected
 on notched devices.
 
+## Offline progress
+
+When you return after closing or backgrounding the app, passive production is
+credited at its normal rate for up to eight hours. Resource caps still apply.
+Agent training, Epoch Wheels and automatic Planner orders pause while away.
+After at least a minute away, a summary shows resources actually gained.
+Use one game window at a time; if another window holds the save or it has
+changed, reload to continue from the latest local save. Importing an old
+backup restores that snapshot but does not award historical offline time.
+
 ## Opening economy
 
 New runs start with 17 Capital: enough for one Data Mine and one GPU Rack

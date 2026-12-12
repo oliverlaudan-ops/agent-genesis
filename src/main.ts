@@ -6,6 +6,8 @@
  */
 import './styles.css';
 import { Game } from '@core/Game';
+import { installOfflineLifecycle } from '@core/OfflineProgress';
+import { makeOfflineNotice } from '@ui/offlineNotice';
 import { ResourcesModule } from '@modules/resources';
 import { PrestigeModule } from '@modules/prestige';
 import { BuildingsModule } from '@modules/buildings';
@@ -333,7 +335,7 @@ game.bus.on('tick', (dt) => {
 await game.boot();
 viz.syncWithAgents(agents);
 game.bus.on('load', () => viz.syncWithAgents(agents));
-game.start();
+const lifecycle = installOfflineLifecycle(game, makeOfflineNotice(root));
 
 // Re-init layout on breakpoint cross. The Game instance is reused; only the
 // DOM scaffolding is rebuilt. Saves stay intact (LocalStorage).
@@ -345,7 +347,7 @@ mql.addEventListener('change', (e) => {
   game.stop();
   setupLayout(next);
   viz.resize();
-  game.start();
+  if (lifecycle.active()) game.start();
   // Force a render so the new panels aren't blank until the next tick.
   renderAllPanels();
 });
