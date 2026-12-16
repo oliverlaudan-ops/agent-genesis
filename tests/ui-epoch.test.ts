@@ -46,6 +46,7 @@ describe('renderEpochWheel', () => {
     const title = host.querySelector('title');
     expect(title?.textContent).toContain('Reasoner');
     expect(title?.textContent).toContain('Completed epochs: 0');
+    expect(title?.textContent).toContain('reset on Realignment');
   });
 
   it('shows the next epoch number after a completion', () => {
