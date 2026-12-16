@@ -1,3 +1,4 @@
+import { GOAL_COUNT } from './runGoal';
 import type { Game } from '@core/Game';
 import { AGENT_DEFS, type AgentsModule } from '@modules/agents';
 
@@ -49,7 +50,7 @@ export function createField(field: HTMLElement, game: Game, agents: AgentsModule
 
   return (stage?: number) => {
     if (stage !== undefined && previous !== undefined && stage > previous) {
-      badge.textContent = stage === 6 ? '✦ All goals complete' : '✦ Goal reached · ' + stage + '/6';
+      badge.textContent = stage === GOAL_COUNT ? '✦ Prestige ready' : `✦ Goal reached · ${stage}/${GOAL_COUNT}`;
       clearTimeout(timeout);
       timeout = window.setTimeout(() => { badge.textContent = ''; }, 1800);
     }

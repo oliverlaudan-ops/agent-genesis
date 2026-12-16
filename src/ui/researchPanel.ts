@@ -1,3 +1,4 @@
+import { updateHint } from './affordability';
 /**
  * Research panel — shows technology tree nodes.
  * Each card shows current rank, description, cost, and a "Research" button.
@@ -57,17 +58,10 @@ export function renderResearchPanel(host: HTMLElement, game: Game): void {
     card.querySelector<HTMLElement>('.research-maxed')!.hidden = !isMaxed;
     const button = card.querySelector('button')!;
     button.hidden = isMaxed;
-    button.disabled = isMaxed || !canAffordCost(resources, cost);
+    updateHint(button, resources, cost, 'research-' + def.id);
     const text = `Research · ${formatCost(cost)}`;
     if (button.textContent !== text) button.textContent = text;
   }
-}
-
-function canAffordCost(res: ResourcesModule, cost: Partial<Record<string, number>>): boolean {
-  for (const [id, amt] of Object.entries(cost)) {
-    if (res.get(id) < (amt ?? 0)) return false;
-  }
-  return true;
 }
 
 function formatCost(cost: Partial<Record<string, number>>): string {

@@ -8,7 +8,7 @@ import type { Game } from '@core/Game';
 import { PrestigeModule } from '@modules/prestige';
 import { BuildingsModule } from '@modules/buildings';
 import { ResourcesModule } from '@modules/resources';
-import { ResearchModule } from '@modules/research';
+import { REALIGN_BUILDINGS, hasAlignmentBonus } from '@modules/prestige/PrestigeModule';
 
 export function renderPrestigePanel(
   host: HTMLElement,
@@ -121,7 +121,7 @@ export function renderPrestigePanel(
     requirementNote.id = 'prestige-requirement-note';
     requirementNote.className = 'meta';
     requirementNote.style.color = 'var(--fg-dim)';
-    requirementNote.style.fontSize = '10px';
+    realignBtn.setAttribute('aria-describedby', requirementNote.id);
     card.appendChild(requirementNote);
 
     container.appendChild(card);
@@ -154,10 +154,8 @@ export function renderPrestigePanel(
 
   const buildings = game.modules.get('buildings') as BuildingsModule | undefined;
   const resources = game.modules.get('resources') as ResourcesModule | undefined;
-  const research = game.modules.get('research') as ResearchModule | undefined;
   const totalBuildings = buildings?.totalBuildings() ?? 0;
   const capBonus = resources?.getCapBonus('alignment') ?? 0;
-  const ethicalRanks = research?.rank('ethical-oversight') ?? 0;
 
   insightValue.textContent = insight.toLocaleString();
   multiplierValue.textContent = `×${multiplier.toFixed(2)}`;
@@ -174,11 +172,15 @@ export function renderPrestigePanel(
   }
   realignBtn.disabled = !allowed;
   realignBtn.hidden = hideLockedAction && !allowed;
-  const buildingOk = totalBuildings >= 50;
-  const alignmentOk = capBonus > 0.0001 || ethicalRanks > 0;
-  requirementNote.innerHTML = allowed
-    ? 'Ready to realign. Progress converts into permanent Insight.'
-    : `<span style="color:${buildingOk ? 'var(--good)' : 'var(--bad)'}">Buildings ${totalBuildings}/50</span> · <span style="color:${alignmentOk ? 'var(--good)' : 'var(--bad)'}">Alignment bonus ${capBonus.toFixed(2)}</span>`;
+  const remaining = Math.max(0, REALIGN_BUILDINGS - totalBuildings);
+  const alignmentOk = hasAlignmentBonus(capBonus);
+  const note = [
+    remaining ? `Buildings ${totalBuildings}/${REALIGN_BUILDINGS}: build ${remaining} more.` : '✓ Building target met.',
+    alignmentOk ? '✓ Alignment cap raised.' :
+      'Raise the Alignment cap: research Ethical Oversight or earn a Vision epoch.',
+    allowed ? 'Ready to realign for permanent Insight.' : '',
+  ].join(' ').trim();
+  if (requirementNote.textContent !== note) requirementNote.textContent = note;
 }
 
 function describeHeadStart(headStart: { data: number; compute: number }): string {
