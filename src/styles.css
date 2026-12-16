@@ -759,14 +759,20 @@ button.primary:hover:not(:disabled) {
   to { scale: 2.6; opacity: 0; }
 }
 .milestone:not(:empty) {
-  top: 50%;
-  translate: -50% -50%;
+  top: min(8px, 2cqh);
   z-index: 1;
   background: #ffda81;
   color: #282010;
   animation: arrival .25s ease-out;
 }
-@keyframes arrival { from { opacity: 0; translate: -50% -20%; } }
+@keyframes arrival { from { opacity: 0; } }
+@container (height < 220px) {
+  .milestone:not(:empty) {
+    top: 1px;
+    font: 600 11px/14px system-ui;
+    padding-block: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .agent-field::after, .milestone:not(:empty) { animation: none; }
   .impulse::before { display: none; animation: none; }
