@@ -18,6 +18,7 @@ import { AchievementsModule } from '@modules/achievements';
 import { EpochModule } from '@modules/epoch';
 import { SettingsModule } from '@modules/settings';
 import { VizModule } from '@viz/VizModule';
+import { createField } from '@ui/field';
 import { renderRunGoal } from '@ui/runGoal';
 import { renderStatsBar } from '@ui/statsBar';
 import { renderBuildingPanel } from '@ui/buildingPanel';
@@ -158,7 +159,8 @@ function buildDesktopLayout(canvas = document.createElement('canvas')): PanelLay
   vizPanel.className = 'panel';
   vizPanel.id = 'viz-panel';
   canvas.id = 'viz-canvas';
-  vizPanel.appendChild(canvas);
+  field.prepend(canvas);
+  vizPanel.appendChild(field);
 
   const rightPanel = document.createElement('section');
   rightPanel.className = 'panel';
@@ -208,7 +210,8 @@ function buildMobileLayout(canvas = document.createElement('canvas')): PanelLayo
   vizPanel.className = 'panel';
   vizPanel.id = 'viz-panel';
   canvas.id = 'viz-canvas';
-  vizPanel.appendChild(canvas);
+  field.prepend(canvas);
+  vizPanel.appendChild(field);
 
   // Tabbed panel — Buildings, Agents, Research, Controls, Prestige. (Resources live in the
   // stats bar above the viz, so they don't need a tab.)
@@ -282,6 +285,8 @@ function buildMobileLayout(canvas = document.createElement('canvas')): PanelLayo
   };
 }
 
+const field = document.createElement('div');
+field.className = 'agent-field';
 let currentLayout: Layout = isMobile() ? 'mobile' : 'desktop';
 let panelLayout: PanelLayout = currentLayout === 'mobile' ? buildMobileLayout() : buildDesktopLayout();
 
@@ -310,13 +315,14 @@ game.register(new BuildingsModule());
 const viz = new VizModule(panelLayout.canvas);
 game.register(viz);
 
+const feedback = createField(field, game, agents);
 const tickRateEl = document.getElementById('tick-rate')!;
 const saveStatusEl = document.getElementById('save-status')!;
 
 function renderAllPanels(): void {
   try {
     renderStatsBar(panelLayout.statsBar, game);
-    renderRunGoal(panelLayout.vizPanel, game);
+    feedback(renderRunGoal(panelLayout.vizPanel, game));
     renderBuildingPanel(panelLayout.buildingHost, game);
     renderResearchPanel(panelLayout.researchHost, game);
     renderAgentPanel(panelLayout.agentsHost, game);
@@ -335,6 +341,8 @@ game.bus.on('tick', (dt) => {
 });
 
 await game.boot();
+renderAllPanels();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => viz.resize()).observe(field);
 viz.syncWithAgents(agents);
 game.bus.on('load', () => viz.syncWithAgents(agents));
 const lifecycle = installOfflineLifecycle(game, makeOfflineNotice(root));

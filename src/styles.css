@@ -671,3 +671,109 @@ button.primary:hover:not(:disabled) {
 
 .run-goal progress::-webkit-progress-bar { background: #35485c; }
 .run-goal progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--good)); }
+
+/* The field shares the renderers' four anchors on a 28% orbit. */
+.agent-field {
+  position: relative;
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  pointer-events: none;
+  background: radial-gradient(circle, #18344b 0, #101c30 42%, #090e19 85%);
+}
+.agent-field #viz-canvas {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#8fdfff38 .8px, transparent 1px) center / 21px 21px;
+}
+.agent-field::before, .agent-field::after, .agent-node, .impulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.agent-field::before {
+  content: '';
+  width: 56cqmin;
+  aspect-ratio: 1;
+  border: 1px solid #87ddff33;
+  box-shadow: 0 0 0 5cqmin #77bbff07, inset 0 0 42px #67cbff12;
+}
+.agent-field::after {
+  content: '';
+  width: 3cqmin;
+  aspect-ratio: 1;
+  background: #d7ffff;
+  box-shadow: 0 0 12px #80edff, 0 0 38px 9px #57ceff73, 0 0 0 4cqmin #72dbff13;
+  animation: breathe 4s ease-in-out infinite alternate;
+}
+@keyframes breathe { to { opacity: .48; scale: .8; } }
+.agent-node {
+  width: min(96px, 17cqmin);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, var(--tone) 2px, transparent 3px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.agent-node.training::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--tone) var(--arc), #50617688 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black 100%);
+}
+.agent-node span, .milestone {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  font: 600 12px/18px system-ui;
+  background: #080f1ef0;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.agent-node span { top: 104%; color: #d4dfec; }
+.training span { color: var(--tone); }
+.impulse {
+  color: white;
+  background: #112439;
+  font: bold 15px/28px system-ui;
+  text-align: center;
+  width: 28px;
+  outline: 2px solid var(--tone);
+}
+.impulse::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  color: var(--tone);
+  box-shadow: 22px 0, -22px 0, 0 22px, 0 -22px, 16px 16px, -16px -16px, -16px 16px, 16px -16px;
+  animation: scatter .65s ease-out forwards;
+}
+@keyframes scatter {
+  from { scale: .5; }
+  to { scale: 2.6; opacity: 0; }
+}
+.milestone:not(:empty) {
+  top: min(8px, 2cqh);
+  z-index: 1;
+  background: #ffda81;
+  color: #282010;
+  animation: arrival .25s ease-out;
+}
+@keyframes arrival { from { opacity: 0; } }
+@container (height < 220px) {
+  .milestone:not(:empty) {
+    top: 1px;
+    font: 600 11px/14px system-ui;
+    padding-block: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-field::after, .milestone:not(:empty) { animation: none; }
+  .impulse::before { display: none; animation: none; }
+}

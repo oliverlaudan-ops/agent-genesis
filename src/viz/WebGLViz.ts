@@ -82,6 +82,8 @@ class WebGLRenderer {
   private programInfo: WebGLProgramInfo;
   private buffers: WebGLBuffers;
   private rafOffset = 0;
+  // Stable seeds prevent flicker even when the animation clock is frozen.
+  private seeds = new WeakMap<Cloud, ParticleState[]>();
   private clouds = new Map<AgentArchetype, Cloud>();
   private width = 0;
   private height = 0;
@@ -223,6 +225,8 @@ class WebGLRenderer {
     const gl = this.gl;
     const motion = MOTION_INDEX[cloud.def.motion];
     const color = this.hexToRgb(cloud.def.color);
+    const seeds = this.seeds.get(cloud) ?? [];
+    this.seeds.set(cloud, seeds);
     const count = particles + 2; // fixed halo and core, then orbiting particles
 
     const angles = new Float32Array(count);
@@ -242,7 +246,7 @@ class WebGLRenderer {
     motions[0] = motions[1] = 4; // stationary cluster center in the shader
     for (let i = 0; i < count; i++) {
       if (i >= 2) {
-        const p = this.spawnParticle(cloud.def, cloud.training);
+        const p = seeds[i] ??= this.spawnParticle(cloud.def, cloud.training);
         angles[i] = p.angle;
         radii[i] = p.radius;
         speeds[i] = p.speed;

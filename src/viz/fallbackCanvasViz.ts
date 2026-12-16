@@ -162,41 +162,6 @@ export class FallbackCanvasViz {
         ctx.fill();
       }
 
-      // Progress ring while training. Drawn as a thick stroked arc that
-      // grows from 0% to 100% as the agent finishes its training time.
-      if (pulseAmt > 0) {
-        const ringR = baseSize + pop * 0.6 + 10;
-        const startAngle = -Math.PI / 2;
-        const endAngle = startAngle + Math.PI * 2 * pulseAmt;
-        ctx.strokeStyle = this.withAlpha(cloud.def.color, 0.85);
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(cloud.cx, cloud.cy, ringR, startAngle, endAngle);
-        ctx.stroke();
-
-        // Trailing dot at the tip of the arc — reinforces the 'something is
-        // happening' reading even at a glance.
-        const tipX = cloud.cx + Math.cos(endAngle) * ringR;
-        const tipY = cloud.cy + Math.sin(endAngle) * ringR;
-        ctx.fillStyle = this.withAlpha(cloud.def.color, 1);
-        ctx.beginPath();
-        ctx.arc(tipX, tipY, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // label
-      ctx.fillStyle = '#e6e9ef';
-      ctx.font = '11px -apple-system, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      const labelY = cloud.cy + baseSize + pop * 0.6 + 18;
-      const countLabel = cloud.targetCount >= 600 ? '100+' : String(Math.round(cloud.targetCount / 6));
-      const baseLabel = `${cloud.def.name} · ${countLabel}`;
-      ctx.fillText(
-        pulseAmt > 0 ? `${baseLabel} · training ${(pulseAmt * 100).toFixed(0)}%` : baseLabel,
-        cloud.cx,
-        labelY,
-      );
     }
 
     ctx.restore();
