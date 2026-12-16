@@ -8,6 +8,7 @@
  * We don't know about the canvas here — the viz module subscribes to
  * 'agent:created' / 'agent:trained' events and renders accordingly.
  */
+import type { PrestigeModule } from '@modules/prestige';
 import type { Game } from '@core/Game';
 import type { GameModule } from '@core/GameModule';
 import { ResourcesModule } from '@modules/resources';
@@ -138,6 +139,7 @@ export class AgentsModule implements GameModule {
   private bus!: Game['bus'];
   private research?: ResearchModule;
   private achievements?: AchievementsModule;
+  private prestige?: PrestigeModule;
   private epoch?: EpochModule;
 
   init(game: Game): void {
@@ -147,6 +149,7 @@ export class AgentsModule implements GameModule {
     }
     this.resources = res;
     this.bus = game.bus;
+    this.prestige = game.modules.get('prestige') as PrestigeModule | undefined;
     this.epoch = game.modules.get('epoch') as EpochModule | undefined;
     const r = game.modules.get('research');
     if (r && typeof (r as ResearchModule).getEffect === 'function') {
@@ -197,6 +200,10 @@ export class AgentsModule implements GameModule {
     this.refreshProduction();
   }
 
+  baseBoost(def: AgentDef): number {
+    return def.boosts.multiplierPerAgent + (this.prestige?.focusBonus(def.id) ?? 0);
+  }
+
   /** Rebuild passive rates without advancing training or starting orders. */
   refreshProduction(): void {
     // Publish our current boost multipliers to the resources module so
@@ -215,10 +222,10 @@ export class AgentsModule implements GameModule {
       const pop = this.state.population[def.id] ?? 0;
       if (pop === 0) continue;
       if (def.boosts.resourceId === '*') {
-        globalMult += def.boosts.multiplierPerAgent * pop;
+        globalMult += this.baseBoost(def) * pop;
       } else {
         const rid = def.boosts.resourceId;
-        perResource[rid] = (perResource[rid] ?? 0) + def.boosts.multiplierPerAgent * pop;
+        perResource[rid] = (perResource[rid] ?? 0) + this.baseBoost(def) * pop;
       }
     }
 

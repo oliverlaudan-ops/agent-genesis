@@ -6,6 +6,7 @@
  * other modules directly. Instead, other modules query
  * `achievementBonus(kind)` to apply the effect.
  */
+import type { PrestigeModule } from '@modules/prestige';
 import type { Game } from '@core/Game';
 import type { GameModule } from '@core/GameModule';
 import { StatsModule } from '@modules/stats';
@@ -37,6 +38,10 @@ export interface AchievementDef {
    * Receives the Game instance for module-specific queries (e.g. building counts).
    */
   condition: (stats: StatsModule, game: Game) => boolean;
+}
+
+function specializations(game: Game): number {
+  return (game.modules.get('prestige') as PrestigeModule | undefined)?.unlockedCount() ?? 0;
 }
 
 export const ACHIEVEMENT_DEFS: AchievementDef[] = [
@@ -129,6 +134,22 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
     kind: 'globalProduction',
     bonus: 0.10,
     condition: (s) => s.lifetimeProduced('data') >= 1_000_000,
+  },
+  {
+    id: 'specialist',
+    name: 'Specialist',
+    description: 'Unlock your first agent specialization.',
+    kind: 'trainingSpeed',
+    bonus: 0.03,
+    condition: (_, game) => specializations(game) >= 1,
+  },
+  {
+    id: 'full-spectrum',
+    name: 'Full Spectrum',
+    description: 'Unlock all four agent specializations.',
+    kind: 'insightGain',
+    bonus: 0.05,
+    condition: (_, game) => specializations(game) >= 4,
   },
 ];
 

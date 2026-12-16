@@ -5,7 +5,7 @@
  * Mobile: rendered as its own tab.
  */
 import type { Game } from '@core/Game';
-import { PrestigeModule } from '@modules/prestige';
+import { PrestigeModule, PRESTIGE_DEFS } from '@modules/prestige';
 import { BuildingsModule } from '@modules/buildings';
 import { ResourcesModule } from '@modules/resources';
 import { REALIGN_BUILDINGS, hasAlignmentBonus } from '@modules/prestige/PrestigeModule';
@@ -38,7 +38,7 @@ export function renderPrestigePanel(
 
     const insightRow = document.createElement('div');
     insightRow.className = 'title';
-    insightRow.textContent = 'Insight';
+    insightRow.textContent = 'Lifetime Insight';
     const insightValue = document.createElement('span');
     insightValue.id = 'prestige-insight-value';
     insightValue.style.cssText = 'float:right;color:var(--accent);';
@@ -90,7 +90,7 @@ export function renderPrestigePanel(
     dialog.innerHTML = `
       <h2 id="realign-dialog-title">Realign this run?</h2>
       <p id="realign-dialog-reset"><strong>Reset:</strong> Current resources, buildings, agents and training, research, epochs and run stats.</p>
-      <p><strong>Keep:</strong> Permanent Insight, achievements, lifetime stats and settings.</p>
+      <p><strong>Keep:</strong> Permanent Insight, unlocked specializations, achievements, lifetime stats and settings. Choose a new focus next run.</p>
       <p id="realign-dialog-preview"></p>
       <p class="meta">Realigning saves immediately. For a backup, cancel and use Controls → Export.</p>
       <div class="realign-dialog-actions">
@@ -147,6 +147,7 @@ export function renderPrestigePanel(
   }
 
   const insight = prestige.insight();
+  renderSpecializations(container, prestige);
   const multiplier = prestige.globalProductionMult();
   const preview = prestige.previewRealign();
   const { headStart, insightGained } = preview;
@@ -189,4 +190,60 @@ function describeHeadStart(headStart: { data: number; compute: number }): string
 
 function describeNextRun(preview: ReturnType<PrestigeModule['previewRealign']>): string {
   return `Next run: +${preview.insightGained.toLocaleString()} Insight (${preview.totalInsight.toLocaleString()} total) · ×${preview.productionMultiplier.toFixed(2)} global production · Start bonus: ${describeHeadStart(preview.headStart)}.`;
+}
+
+function renderSpecializations(container: HTMLElement, prestige: PrestigeModule): void {
+  let panel = container.querySelector<HTMLDetailsElement>('.specializations');
+  if (!prestige.insight()) {
+    panel?.remove();
+    return;
+  }
+  if (!panel) {
+    panel = document.createElement('details');
+    panel.className = 'specializations';
+    panel.innerHTML = `
+      <summary></summary>
+      <p class="meta">Unlock permanently or save your Insight. Spending never reduces lifetime production or head starts.</p>
+      <p class="meta">Choose one unlocked focus at any time. Only that focus applies until Realignment, when you can choose again.</p>
+      <p class="focus-goal"></p>`;
+    for (const def of PRESTIGE_DEFS) {
+      const row = document.createElement('div');
+      row.className = 'building-card';
+      row.innerHTML = `<strong>${def.name}</strong><div class="meta">${def.description}</div>
+        <button type="button" data-specialization="${def.id}"></button>`;
+      const button = row.querySelector('button')!;
+      button.addEventListener('click', () => {
+        if (!button.isConnected) return;
+        if (prestige.owns(def.id)) {
+          if (window.confirm(`Focus on ${def.name}? You cannot switch until Realignment.`)) {
+            prestige.chooseFocus(def.id);
+          }
+        } else if (window.confirm(`Spend ${def.cost} Insight to unlock ${def.name} permanently? No refunds. Choose your focus separately.`)) {
+          prestige.unlock(def.id);
+        }
+        renderSpecializations(container, prestige);
+      });
+      panel.appendChild(row);
+    }
+    container.appendChild(panel);
+  }
+
+  const available = prestige.availableInsight();
+  const focus = prestige.activeFocus();
+  const count = prestige.unlockedCount();
+  const key = [available, focus, ...PRESTIGE_DEFS.map(def => prestige.owns(def.id))].join(':');
+  if (panel.dataset.state === key) return;
+  panel.dataset.state = key;
+  panel.querySelector('summary')!.textContent =
+    `Specializations · ${available} Insight available · ${focus ? 'Focus: ' + focus : 'Choose focus'}`;
+  panel.querySelector('.focus-goal')!.textContent =
+    `Full Spectrum · ${count}/${PRESTIGE_DEFS.length} unlocked · +5% Insight gain at completion`;
+  for (const def of PRESTIGE_DEFS) {
+    const button = panel.querySelector<HTMLButtonElement>(`[data-specialization="${def.id}"]`)!;
+    const owned = prestige.owns(def.id);
+    button.disabled = owned ? !!focus : available < def.cost;
+    button.textContent = !owned ? `Unlock · ${def.cost} Insight`
+      : focus === def.id ? 'Active focus' : focus ? 'Unlocked' : 'Choose focus';
+    button.setAttribute('aria-label', `${def.name}: ${button.textContent}`);
+  }
 }

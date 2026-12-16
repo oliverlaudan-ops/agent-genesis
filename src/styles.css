@@ -784,3 +784,17 @@ button.primary:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+.specializations summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 8px 0;
+  line-height: 1.5;
+}
+.specializations .building-card { margin-bottom: 8px; }
+.specializations .meta, .specializations .focus-goal {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.specializations .focus-goal { color: var(--good); }
+.specializations button { min-height: 40px; }

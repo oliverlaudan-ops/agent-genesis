@@ -7,23 +7,35 @@
  */
 import type { Game } from '@core/Game';
 import type { GameModule } from '@core/GameModule';
-import type { AgentsModule } from '@modules/agents';
+import type { AgentsModule, AgentArchetype } from '@modules/agents';
 import type { BuildingsModule } from '@modules/buildings';
 import type { ResearchModule } from '@modules/research';
 import type { ResourcesModule } from '@modules/resources';
 import { AchievementsModule } from '@modules/achievements';
 
 export interface PrestigeNodeDef {
-  id: string;
+  id: AgentArchetype;
+  extraBoost: number;
   name: string;
   description: string;
   cost: number;
 }
 
-export const PRESTIGE_DEFS: PrestigeNodeDef[] = [];
+export const PRESTIGE_DEFS: readonly PrestigeNodeDef[] = [
+  { id: 'reasoner', name: 'Reasoner · Deep Logic', cost: 5, extraBoost: 0.06,
+    description: 'Compute boost per trained Reasoner: 25% → 31%.' },
+  { id: 'coder', name: 'Coder · Rapid Delivery', cost: 6, extraBoost: 0.07,
+    description: 'Capital boost per trained Coder: 30% → 37%.' },
+  { id: 'vision', name: 'Vision · Calibration', cost: 5, extraBoost: 0.12,
+    description: 'Alignment boost per trained Vision: 40% → 52%. Cap unchanged.' },
+  { id: 'planner', name: 'Planner · Orchestration', cost: 10, extraBoost: 0.03,
+    description: 'Global production boost per trained Planner: 15% → 18%.' },
+];
 
 interface PrestigeState {
   insight: number;
+  unlocked: AgentArchetype[];
+  focus: AgentArchetype | null;
 }
 
 interface RealignPreview {
@@ -62,7 +74,7 @@ export function hasAlignmentBonus(bonus: number) {
 export class PrestigeModule implements GameModule {
   readonly id = 'prestige';
 
-  private state: PrestigeState = { insight: 0 };
+  private state: PrestigeState = { insight: 0, unlocked: [], focus: null };
   private modules: ModulesLike = {};
   private bus!: Game['bus'];
   private gameRef?: Game;
@@ -107,6 +119,44 @@ export class PrestigeModule implements GameModule {
     return this.state.insight;
   }
 
+  // Permanent, fixed-price unlocks are the spending ledger.
+  availableInsight(): number {
+    return PRESTIGE_DEFS.reduce((balance, def) =>
+      balance - (this.owns(def.id) ? def.cost : 0), this.insight());
+  }
+
+  owns(id: AgentArchetype): boolean {
+    return this.state.unlocked.includes(id);
+  }
+
+  unlockedCount(): number {
+    return this.state.unlocked.length;
+  }
+
+  activeFocus(): AgentArchetype | null {
+    return this.state.focus;
+  }
+
+  focusBonus(id: AgentArchetype): number {
+    if (this.activeFocus() !== id) return 0;
+    return PRESTIGE_DEFS.find(def => def.id === id)?.extraBoost ?? 0;
+  }
+
+  unlock(id: AgentArchetype): boolean {
+    const def = PRESTIGE_DEFS.find(node => node.id === id);
+    if (!def || this.owns(id) || this.availableInsight() < def.cost) return false;
+    this.state.unlocked.push(id);
+    this.gameRef?.save.saveLocal();
+    return true;
+  }
+
+  chooseFocus(id: AgentArchetype): boolean {
+    if (this.activeFocus() || !this.owns(id)) return false;
+    this.state.focus = id;
+    this.gameRef?.save.saveLocal();
+    return true;
+  }
+
   /** Insight that would be gained by realigning right now. */
   insightGainedOnRealign(): number {
     const totalResearchRanks = this.modules.research?.totalRanks?.() ?? 0;
@@ -144,6 +194,7 @@ export class PrestigeModule implements GameModule {
     const { insightGained, totalInsight } = this.previewRealign();
     const previous = this.state.insight;
     this.state.insight = totalInsight;
+    this.state.focus = null;
 
     // Reset every other module's current-run state before saving so the
     // next run starts fresh while preserving our newly earned insight.
@@ -181,12 +232,20 @@ export class PrestigeModule implements GameModule {
   }
 
   serialize(): unknown {
-    return { insight: this.state.insight };
+    return { ...this.state, unlocked: [...this.state.unlocked] };
   }
 
   deserialize(data: unknown): void {
     if (typeof data !== 'object' || data === null) return;
     const d = data as Partial<PrestigeState>;
-    if (typeof d.insight === 'number') this.state.insight = d.insight;
+    if (typeof d.insight !== 'number' || !Number.isSafeInteger(d.insight) || d.insight < 0) return;
+    this.state = { insight: d.insight, unlocked: [], focus: null };
+    if (Array.isArray(d.unlocked)) {
+      for (const id of d.unlocked) {
+        const def = PRESTIGE_DEFS.find(node => node.id === id);
+        if (def && !this.owns(id) && this.availableInsight() >= def.cost) this.state.unlocked.push(id);
+      }
+    }
+    if (d.focus && this.owns(d.focus)) this.state.focus = d.focus;
   }
 }
