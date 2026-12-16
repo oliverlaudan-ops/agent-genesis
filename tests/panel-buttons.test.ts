@@ -4,6 +4,7 @@ import { AgentsModule } from '../src/modules/agents/AgentsModule';
 import { BuildingsModule } from '../src/modules/buildings/BuildingsModule';
 import { ResearchModule } from '../src/modules/research/ResearchModule';
 import { ResourcesModule } from '../src/modules/resources/ResourcesModule';
+import { renderRunGoal } from '../src/ui/runGoal';
 import { renderAgentPanel } from '../src/ui/agentPanel';
 import { renderBuildingPanel } from '../src/ui/buildingPanel';
 import { renderResearchPanel } from '../src/ui/researchPanel';
@@ -25,14 +26,15 @@ describe('live panel buttons', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const render = () => {
+      renderRunGoal(host, game);
       renderBuildingPanel(host, game);
       renderResearchPanel(host, game);
       renderAgentPanel(host, game);
     };
     try {
       render();
-      const tip = host.querySelector<HTMLElement>('.start-tip')!;
-      expect(tip.hidden).toBe(false);
+      const goal = host.querySelector('.run-goal')!;
+      expect(goal.textContent).toContain('Data Mine');
       const actions = [
         ['data-building-id', 'data-mine', () => buildings.count('data-mine') === 1],
         ['data-research-id', 'data-compression', () => research.rank('data-compression') === 1],
@@ -48,7 +50,7 @@ describe('live panel buttons', () => {
         button.click();
         render();
         expect(applied()).toBe(true);
-        expect(tip.hidden).toBe(true);
+        expect(goal.textContent).toContain('VC Fund');
       }
     } finally {
       host.remove();

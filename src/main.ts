@@ -18,6 +18,7 @@ import { AchievementsModule } from '@modules/achievements';
 import { EpochModule } from '@modules/epoch';
 import { SettingsModule } from '@modules/settings';
 import { VizModule } from '@viz/VizModule';
+import { renderRunGoal } from '@ui/runGoal';
 import { renderStatsBar } from '@ui/statsBar';
 import { renderBuildingPanel } from '@ui/buildingPanel';
 import { renderAgentPanel } from '@ui/agentPanel';
@@ -315,6 +316,7 @@ const saveStatusEl = document.getElementById('save-status')!;
 function renderAllPanels(): void {
   try {
     renderStatsBar(panelLayout.statsBar, game);
+    renderRunGoal(panelLayout.vizPanel, game);
     renderBuildingPanel(panelLayout.buildingHost, game);
     renderResearchPanel(panelLayout.researchHost, game);
     renderAgentPanel(panelLayout.agentsHost, game);
