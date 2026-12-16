@@ -128,10 +128,35 @@ export class SaveManager {
     try {
       const text = await file.text();
       const blob = JSON.parse(text) as SaveBlob;
-      if (!this.localWritesEnabled || !this.isLocalCurrent() || !this.restore(blob)) return false;
-      // Imported timestamps are never used as production checkpoints.
-      this.game.bus.emit('load', undefined);
-      return this.saveLocal();
+      if (!this.localWritesEnabled || !this.isLocalCurrent()) return false;
+      const slices = blob?.modules;
+      if (!slices || typeof slices !== 'object' || Array.isArray(slices)) return false;
+      const known = [...this.game.modules.keys()].filter((id) => Object.hasOwn(slices, id));
+      if (!known.length || known.some((id) => {
+        const value = slices[id];
+        return !value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length;
+      })) return false;
+
+      // Some serializers return live references, so snapshot by value.
+      const previous = structuredClone(this.snapshot());
+      let committed = false;
+      let rejectedVersion = false;
+      try {
+        if (!this.restore(blob)) {
+          // Unsupported versions are rejected before any module is touched.
+          rejectedVersion = true;
+          return false;
+        }
+        // Imported timestamps are never used as production checkpoints.
+        this.game.bus.emit('load', undefined);
+        committed = this.saveLocal();
+        return committed;
+      } finally {
+        if (!committed && !rejectedVersion) {
+          this.restore(previous);
+          this.game.bus.emit('load', undefined);
+        }
+      }
     } catch (err) {
       console.error('[save] import failed:', err);
       return false;
