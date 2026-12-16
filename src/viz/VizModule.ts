@@ -38,6 +38,7 @@ export class VizModule implements GameModule {
   private canvas: HTMLCanvasElement;
   private renderer!: WebGLViz | NullViz;
   private bus!: Game['bus'];
+  private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   private resizeHandler: () => void;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -91,7 +92,10 @@ export class VizModule implements GameModule {
   }
 
   tick(_dt: number): void {
-    this.renderer.tick(_dt);
+    if (this.reduced?.matches) {
+      for (const cloud of this.renderer.getClouds().values()) cloud.currentCount = cloud.targetCount;
+      this.renderer.tick(0);
+    } else this.renderer.tick(_dt);
   }
 
   /** Refit the existing renderer after its canvas moves to another layout. */
