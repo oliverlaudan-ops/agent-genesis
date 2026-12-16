@@ -71,7 +71,7 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     const target = def.boosts.resourceId === '*'
       ? 'all resources'
       : resourceName(def.boosts.resourceId);
-    const perAgentPct = (def.boosts.multiplierPerAgent * 100).toFixed(0);
+    const perAgentPct = (ag.baseBoost(def) * 100).toFixed(0);
     const effectiveMult = def.boosts.resourceId === '*'
       ? res.getAgentGlobalMult()
       : 1 + res.getAgentMultFor(def.boosts.resourceId);
