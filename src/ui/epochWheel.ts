@@ -112,6 +112,7 @@ function buildTooltip(
   lines.push(`${capitalize(archetype)} — Epoch ${epoch}`);
   lines.push(`Progress: ${(progress * 100).toFixed(0)}%`);
   lines.push(`Completed epochs: ${epoch - 1}`);
+  lines.push('Epochs and their bonuses reset on Realignment.');
 
   const bonusLines = describeBonuses(archetype, epochMod);
   if (bonusLines.length) {

@@ -31,6 +31,8 @@ describe('live panel buttons', () => {
     };
     try {
       render();
+      const tip = host.querySelector<HTMLElement>('.start-tip')!;
+      expect(tip.hidden).toBe(false);
       const actions = [
         ['data-building-id', 'data-mine', () => buildings.count('data-mine') === 1],
         ['data-research-id', 'data-compression', () => research.rank('data-compression') === 1],
@@ -46,6 +48,7 @@ describe('live panel buttons', () => {
         button.click();
         render();
         expect(applied()).toBe(true);
+        expect(tip.hidden).toBe(true);
       }
     } finally {
       host.remove();
