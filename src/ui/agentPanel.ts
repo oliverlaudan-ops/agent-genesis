@@ -1,3 +1,4 @@
+import { updateHint } from './affordability';
 /**
  * Agent panel — right column.
  * One card per agent archetype with population, training progress, and a
@@ -83,7 +84,8 @@ export function renderAgentPanel(host: HTMLElement, game: Game): void {
     const label = card.querySelector<HTMLElement>('.training-label')!;
     const trainButton = card.querySelector('button')!;
     bar.hidden = label.hidden = !inTraining;
-    trainButton.hidden = trainButton.disabled = inTraining;
+    trainButton.hidden = inTraining;
+    updateHint(trainButton, res, def.trainingCost, 'agent-' + def.id);
     if (inTraining) {
       bar.querySelector('div')!.style.width = `${(training * 100).toFixed(1)}%`;
       label.textContent = `Training… ${(training * 100).toFixed(0)}%`;

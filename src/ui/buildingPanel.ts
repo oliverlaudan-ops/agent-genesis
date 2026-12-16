@@ -1,3 +1,4 @@
+import { updateHint } from './affordability';
 /**
  * Building panel — left column, below resources.
  * Each card shows count, description, current cost, and a "Buy" button.
@@ -51,17 +52,10 @@ export function renderBuildingPanel(host: HTMLElement, game: Game): void {
     card.querySelector<HTMLElement>('.building-lock')!.hidden = unlocked;
     const button = card.querySelector('button')!;
     button.hidden = !unlocked;
-    button.disabled = !unlocked || !canAffordCost(res, cost);
+    updateHint(button, res, cost, 'building-' + def.id);
     const text = `Buy · ${formatCost(cost)}`;
     if (button.textContent !== text) button.textContent = text;
   }
-}
-
-function canAffordCost(res: ResourcesModule, cost: Partial<Record<string, number>>): boolean {
-  for (const [id, amt] of Object.entries(cost)) {
-    if (res.get(id) < (amt ?? 0)) return false;
-  }
-  return true;
 }
 
 function formatCost(cost: Partial<Record<string, number>>): string {

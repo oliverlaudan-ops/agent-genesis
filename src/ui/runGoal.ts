@@ -1,10 +1,15 @@
+import { REALIGN_BUILDINGS, hasAlignmentBonus } from '@modules/prestige/PrestigeModule';
+import type { ResourcesModule } from '@modules/resources';
+import { affordability } from './affordability';
 import type { Game } from '@core/Game';
 import { AGENT_DEFS, type AgentsModule } from '@modules/agents';
 import { BUILDING_DEFS, type BuildingsModule } from '@modules/buildings';
 
 const starters = ['data-mine', 'vc-fund', 'gpu-rack'];
 
-function nextGoal(buildings: BuildingsModule, agents: AgentsModule) {
+export const GOAL_COUNT = 9;
+
+function nextGoal(buildings: BuildingsModule, agents: AgentsModule, resources?: ResourcesModule) {
   const missing = starters.filter(id => buildings.count(id) === 0);
   if (missing.length) {
     const next = BUILDING_DEFS.find(def => def.id === missing[0])!;
@@ -13,11 +18,29 @@ function nextGoal(buildings: BuildingsModule, agents: AgentsModule) {
 
   const population = agents.totalPopulation();
   if (!population) {
-    const training = Math.max(...AGENT_DEFS.map(def => agents.trainingProgressFor(def.id)));
-    return {
-      stage: 3, title: training ? 'Training first agent' : 'Train your first agent',
-      value: Math.floor(training * 100), max: 100,
-    };
+    const active = AGENT_DEFS.filter(def => agents.isTraining(def.id));
+    const remaining = (def: typeof AGENT_DEFS[number]) =>
+      agents.trainingDuration(def) * (1 - agents.trainingProgressFor(def.id));
+    const chosen = active.sort((a, b) => remaining(a) - remaining(b))[0];
+    if (chosen) {
+      return {
+        stage: 3, title: 'Training first agent: ' + chosen.name,
+        value: Math.floor(agents.trainingProgressFor(chosen.id) * 100), max: 100,
+      };
+    }
+
+    let fastest = Infinity;
+    let title = 'Train your first agent';
+    if (resources) {
+      for (const def of AGENT_DEFS) {
+        const finish = affordability(resources, def.trainingCost).seconds + agents.trainingDuration(def);
+        if (finish < fastest) {
+          fastest = finish;
+          title = 'Fastest first agent: ' + def.name;
+        }
+      }
+    }
+    return { stage: 3, title, value: 0, max: 100 };
   }
 
   const cluster = BUILDING_DEFS.find(def => def.id === 'compute-cluster')!;
@@ -25,7 +48,15 @@ function nextGoal(buildings: BuildingsModule, agents: AgentsModule) {
     return { stage: 4, title: 'Build to unlock Compute Cluster', value: buildings.totalBuildings(), max: cluster.unlockAt! };
   }
   if (population < 10) return { stage: 5, title: 'Train 10 agents', value: population, max: 10 };
-  return { stage: 6, title: 'All run goals complete', value: 100, max: 100, done: true };
+  const value = buildings.totalBuildings();
+  if (value < 25) return { stage: 6, title: 'Reach 25 buildings', value, max: 25 };
+  if (value < REALIGN_BUILDINGS) {
+    return { stage: 7, title: 'Build for Prestige', value, max: REALIGN_BUILDINGS };
+  }
+  if (!hasAlignmentBonus(resources?.getCapBonus('alignment') ?? 0)) {
+    return { stage: 8, title: 'Raise Alignment cap: Ethical Oversight or Vision epoch', value: 0, max: 1 };
+  }
+  return { stage: GOAL_COUNT, title: 'Prestige ready: Realign Lab', value: 100, max: 100, done: true };
 }
 
 export function renderRunGoal(host: HTMLElement, game: Game): number | undefined {
@@ -40,7 +71,9 @@ export function renderRunGoal(host: HTMLElement, game: Game): number | undefined
     strip.innerHTML = '<strong></strong><span role="status"></span><span aria-hidden="true"></span><progress></progress>';
     host.prepend(strip);
   }
-  const { stage, title, value, max, done } = nextGoal(buildings, agents);
+  const { stage, title, value, max, done } = nextGoal(
+    buildings, agents, game.modules.get('resources') as ResourcesModule | undefined,
+  );
   const label = strip.querySelector('strong')!;
   const status = strip.querySelector('span')!;
   const count = strip.querySelector('span:last-of-type')!;

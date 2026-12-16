@@ -777,3 +777,10 @@ button.primary:hover:not(:disabled) {
   .agent-field::after, .milestone:not(:empty) { animation: none; }
   .impulse::before { display: none; animation: none; }
 }
+
+.building-card .cost-hint,
+.agent-card .cost-hint {
+  color: var(--warn);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

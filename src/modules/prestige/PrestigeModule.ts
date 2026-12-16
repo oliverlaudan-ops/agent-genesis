@@ -53,6 +53,12 @@ interface ModulesLike {
   };
 }
 
+export const REALIGN_BUILDINGS = 50;
+
+export function hasAlignmentBonus(bonus: number) {
+  return bonus > 0.0001;
+}
+
 export class PrestigeModule implements GameModule {
   readonly id = 'prestige';
 
@@ -117,7 +123,7 @@ export class PrestigeModule implements GameModule {
   realignAllowed(): boolean {
     const capBonus = this.modules.resources?.getCapBonus('alignment') ?? 0;
     const totalBuildings = this.modules.buildings?.totalBuildings() ?? 0;
-    return capBonus > 0.0001 && totalBuildings >= 50;
+    return hasAlignmentBonus(capBonus) && totalBuildings >= REALIGN_BUILDINGS;
   }
 
   /** Project the reward with the earned Insight included, without changing the run. */

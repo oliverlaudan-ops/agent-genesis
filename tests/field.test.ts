@@ -34,7 +34,7 @@ it('distinguishes changing progress from completion and coalesces repeated impul
   expect(field.querySelectorAll('[data-cloud=reasoner] .impulse')).toHaveLength(1);
   vi.advanceTimersByTime(1000);
   expect(field.querySelector('.impulse')).toBeNull();
-  expect(field.querySelector('.milestone')?.textContent).toContain('Goal reached');
+  expect(field.querySelector('.milestone')?.textContent).toContain('Goal reached · 4/9');
   vi.advanceTimersByTime(1000);
   expect(field.querySelector('.milestone')?.textContent).toBe('');
 });

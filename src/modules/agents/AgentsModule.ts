@@ -159,20 +159,19 @@ export class AgentsModule implements GameModule {
     }
   }
 
+  trainingDuration(def: AgentDef): number {
+    const durationMult = this.research?.trainingSpeedMult(def.id) ?? 1;
+    const speed = this.achievements?.bonusFor('trainingSpeed') ?? 1;
+    return def.trainingTime * durationMult / speed;
+  }
+
   tick(dt: number): void {
     // Advance training timers, finish any that hit 1.0.
     // Effective training speed per archetype is read from ResearchModule
     // (default 1.0 = no research). Lower mult = faster.
     for (const def of AGENT_DEFS) {
       if (this.state.trainingProgress[def.id] > 0) {
-        const researchDurationMult = this.research
-          ? this.research.trainingSpeedMult(def.id)
-          : 1;
-        const achievementSpeedMult = this.achievements
-          ? this.achievements.bonusFor('trainingSpeed')
-          : 1;
-        // Research scales duration; achievements scale speed.
-        const duration = def.trainingTime * researchDurationMult / achievementSpeedMult;
+        const duration = this.trainingDuration(def);
         const p = this.state.trainingProgress[def.id] + dt / duration;
         if (p >= 1) {
           this.state.trainingProgress[def.id] = 0;
