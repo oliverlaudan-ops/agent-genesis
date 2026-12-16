@@ -205,7 +205,9 @@ function renderSpecializations(container: HTMLElement, prestige: PrestigeModule)
       <summary></summary>
       <p class="meta">Unlock permanently or save your Insight. Spending never reduces lifetime production or head starts.</p>
       <p class="meta">Choose one unlocked focus at any time. Only that focus applies until Realignment, when you can choose again.</p>
-      <p class="focus-goal"></p>`;
+      <p class="focus-goal"></p>
+      <div role="alert"></div>`;
+    const error = panel.querySelector('[role="alert"]')!;
     for (const def of PRESTIGE_DEFS) {
       const row = document.createElement('div');
       row.className = 'building-card';
@@ -214,13 +216,14 @@ function renderSpecializations(container: HTMLElement, prestige: PrestigeModule)
       const button = row.querySelector('button')!;
       button.addEventListener('click', () => {
         if (!button.isConnected) return;
-        if (prestige.owns(def.id)) {
-          if (window.confirm(`Focus on ${def.name}? You cannot switch until Realignment.`)) {
-            prestige.chooseFocus(def.id);
-          }
-        } else if (window.confirm(`Spend ${def.cost} Insight to unlock ${def.name} permanently? No refunds. Choose your focus separately.`)) {
-          prestige.unlock(def.id);
-        }
+        const owned = prestige.owns(def.id);
+        const prompt = owned
+          ? `Focus on ${def.name}? You cannot switch until Realignment.`
+          : `Spend ${def.cost} Insight to unlock ${def.name} permanently? No refunds. Choose your focus separately.`;
+        if (!window.confirm(prompt)) return;
+        const saved = owned ? prestige.chooseFocus(def.id) : prestige.unlock(def.id);
+        error.textContent = saved ? ''
+          : 'Could not save this change. Nothing changed. Check browser storage or reload if another tab updated your save.';
         renderSpecializations(container, prestige);
       });
       panel.appendChild(row);

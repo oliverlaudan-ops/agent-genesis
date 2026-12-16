@@ -123,6 +123,51 @@ describe('agent specializations', () => {
     expect(p.availableInsight()).toBe(0);
   });
 
+  it('rejects both decisions in a stale tab without changing either save', async () => {
+    const { prestige: p } = await lab();
+    p.deserialize({ insight: 12 });
+    expect(p.unlock('vision')).toBe(true);
+    const current = await lab();
+    expect(current.prestige.unlock('coder')).toBe(true);
+    expect(p.unlock('reasoner')).toBe(false);
+    expect(p.availableInsight()).toBe(7);
+    expect(p.owns('reasoner')).toBe(false);
+    expect(p.chooseFocus('vision')).toBe(false);
+    expect(p.activeFocus()).toBeNull();
+    expect(p.focusBonus('vision')).toBe(0);
+    expect((await lab()).prestige.serialize()).toEqual(current.prestige.serialize());
+  });
+
+  it('announces failed saves and clears the alert after each successful retry', async () => {
+    const { game, prestige: p } = await lab();
+    p.deserialize({ insight: 7 });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const save = vi.spyOn(game.save, 'saveLocal');
+    try {
+      renderPrestigePanel(host, game);
+      const button = host.querySelector<HTMLButtonElement>('[data-specialization="vision"]')!;
+      const alert = host.querySelector('.specializations [role="alert"]')!;
+      for (const owned of [false, true]) {
+        save.mockReturnValueOnce(false);
+        button.click();
+        expect(alert.textContent).toContain('Could not save');
+        expect(p.owns('vision')).toBe(owned);
+        expect(p.activeFocus()).toBeNull();
+        expect(button.disabled).toBe(false);
+        button.click();
+        expect(alert.textContent).toBe('');
+      }
+      expect(p.activeFocus()).toBe('vision');
+      expect(p.availableInsight()).toBe(2);
+    } finally {
+      save.mockRestore();
+      confirm.mockRestore();
+      host.remove();
+    }
+  });
+
   it('hides early UI, confirms both decisions and preserves controls across ticks', async () => {
     const { game, prestige: p } = await lab();
     const host = document.createElement('div');

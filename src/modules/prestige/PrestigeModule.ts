@@ -146,14 +146,20 @@ export class PrestigeModule implements GameModule {
     const def = PRESTIGE_DEFS.find(node => node.id === id);
     if (!def || this.owns(id) || this.availableInsight() < def.cost) return false;
     this.state.unlocked.push(id);
-    this.gameRef?.save.saveLocal();
+    if (!this.gameRef?.save.saveLocal()) {
+      this.state.unlocked.pop();
+      return false;
+    }
     return true;
   }
 
   chooseFocus(id: AgentArchetype): boolean {
     if (this.activeFocus() || !this.owns(id)) return false;
     this.state.focus = id;
-    this.gameRef?.save.saveLocal();
+    if (!this.gameRef?.save.saveLocal()) {
+      this.state.focus = null;
+      return false;
+    }
     return true;
   }
 
