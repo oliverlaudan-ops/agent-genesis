@@ -19,16 +19,12 @@ export function renderBuildingPanel(host: HTMLElement, game: Game): void {
     container.className = 'building-panel';
     const h = document.createElement('h2');
     h.textContent = 'Buildings';
-    const tip = document.createElement('p');
-    tip.className = 'start-tip';
-    tip.textContent = 'Start with one Data Mine, one VC Fund and one GPU Rack to produce all three resources.';
-    container.append(h, tip);
+    container.appendChild(h);
     const list = document.createElement('div');
     list.className = 'building-list';
     container.appendChild(list);
     host.appendChild(container);
   }
-  container.querySelector<HTMLElement>('.start-tip')!.hidden = bld.totalBuildings() > 0;
   const list = container.querySelector('.building-list')!;
 
   for (const def of BUILDING_DEFS) {
